@@ -4,4 +4,4 @@ cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_PREFIX_PATH="D:/Qt/6.11.0/mingw
 
 cmake --build build --target TernaryTreeQt --parallel 4
 
-[ТЗ](ТЗ_ЛР1_Троичное_дерево.md)
+[ТЗ](Technical_specification.md)
