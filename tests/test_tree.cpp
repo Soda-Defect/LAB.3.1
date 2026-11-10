@@ -51,6 +51,36 @@ TEST("Root creation, duplicate root and child positions") {
     THROWS_AS(t.Insert("",0,5), std::out_of_range); THROWS_AS(t.Insert("",4,5), std::out_of_range);
     CHECK(t.Size() == 4); CHECK(t.GetRoot() == 9);
 }
+TEST("Range insertion splits inclusive intervals and descends within the chosen branch") {
+    TernaryTree<int> t;
+    CHECK(t.InsertByRange(50, 0, 99).empty());
+    CHECK(t.InsertByRange(32, 0, 99) == "1");
+    CHECK(t.InsertByRange(33, 0, 99) == "2");
+    CHECK(t.InsertByRange(66, 0, 99) == "3");
+    CHECK(t.InsertByRange(0, 0, 99) == "11");
+    CHECK(t.InsertByRange(65, 0, 99) == "23");
+    CHECK(t.InsertByRange(99, 0, 99) == "33");
+    CHECK(t.At("1") == 32); CHECK(t.At("23") == 65); CHECK(t.At("33") == 99);
+    THROWS_AS(t.InsertByRange(-1, 0, 99), std::out_of_range);
+    THROWS_AS(t.InsertByRange(100, 0, 99), std::out_of_range);
+    THROWS_AS(t.InsertByRange(0, 99, 0), std::invalid_argument);
+    CHECK(t.Size() == 7);
+}
+TEST("Range insertion handles full int bounds and repeated values in short ranges") {
+    const int minimum = std::numeric_limits<int>::min();
+    const int maximum = std::numeric_limits<int>::max();
+    TernaryTree<int> wide(0);
+    CHECK(wide.InsertByRange(minimum, minimum, maximum) == "1");
+    CHECK(wide.InsertByRange(0, minimum, maximum) == "2");
+    CHECK(wide.InsertByRange(maximum, minimum, maximum) == "3");
+
+    TernaryTree<int> narrow(-2);
+    CHECK(narrow.InsertByRange(-2, -2, -1) == "1");
+    CHECK(narrow.InsertByRange(-1, -2, -1) == "3");
+    CHECK(narrow.InsertByRange(-1, -2, -1) == "31");
+    CHECK(narrow.InsertByRange(-1, -2, -1) == "311");
+    CHECK(narrow.At("311") == -1);
+}
 TEST("Absolute and relative paths including const overloads") {
     auto t = sample(); t.At("13") = 61;
     const auto& c = t;

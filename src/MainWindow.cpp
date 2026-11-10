@@ -31,6 +31,7 @@
 #include <QWheelEvent>
 #include <array>
 #include <cmath>
+#include <limits>
 
 namespace {
 QString q(const std::string& s) { return QString::fromUtf8(s.data(), static_cast<int>(s.size())); }
@@ -105,6 +106,30 @@ void MainWindow::buildUi() {
     };
     button("Создать корень", "rootButton", op, [this] { run([&] { workspace_.setRoot(s(value_->text())); return "Корень создан."; }); });
     button("Вставить потомка по пути", "insertButton", op, [this] { run([&] { workspace_.insert(s(path_->text()), slot_->value(), s(value_->text())); return "Потомок добавлен."; }); });
+
+    rangeInsert_ = new QGroupBox("Автоматическая вставка целых чисел");
+    auto* rangeLayout = new QVBoxLayout(rangeInsert_);
+    auto* rangeMinimum = new QSpinBox; rangeMinimum->setObjectName("rangeMinimumSpin");
+    auto* rangeMaximum = new QSpinBox; rangeMaximum->setObjectName("rangeMaximumSpin");
+    rangeMinimum->setRange(std::numeric_limits<int>::min(), std::numeric_limits<int>::max());
+    rangeMaximum->setRange(std::numeric_limits<int>::min(), std::numeric_limits<int>::max());
+    rangeMinimum->setValue(0);
+    rangeMaximum->setValue(99);
+    auto* rangeFields = new QFormLayout;
+    rangeFields->addRow("Начало отрезка:", rangeMinimum);
+    rangeFields->addRow("Конец отрезка:", rangeMaximum);
+    rangeLayout->addLayout(rangeFields);
+    auto* rangeHint = new QLabel("Вставка начинается с корня. Укажите число в поле «Значение».");
+    rangeHint->setWordWrap(true); rangeLayout->addWidget(rangeHint);
+    button("Вставить по отрезку", "rangeInsertButton", rangeLayout, [this, rangeMinimum, rangeMaximum] {
+        run([&] {
+            const auto path = workspace_.insertByRange(s(value_->text()), rangeMinimum->value(), rangeMaximum->value());
+            path_->setText(q(path));
+            return path.empty() ? std::string("Корень создан.") : "Потомок добавлен по пути " + path + '.';
+        });
+    });
+    op->addWidget(rangeInsert_);
+
     button("Изменить значение по пути", "setButton", op, [this] { run([&] { workspace_.setValue(s(path_->text()), s(value_->text())); return "Значение изменено."; }); });
     button("Найти значение", "findButton", op, [this] { run([&] { return workspace_.contains(s(value_->text())) ? "Значение найдено." : "Значение не найдено."; }, false); });
     button("Прочитать абсолютный путь", "atButton", op, [this] { run([&] { return "По пути: " + workspace_.at(s(path_->text())); }, false); });
@@ -196,6 +221,7 @@ void MainWindow::buildUi() {
 
 void MainWindow::updateTypeControls() {
     hint_->setText("Значение: " + q(workspace_.hint())); value_->setPlaceholderText(q(workspace_.hint())); value_->clear();
+    rangeInsert_->setEnabled(workspace_.type() == lab::DataType::Integer);
     map_->clear(); filter_->clear();
     for (const auto& label : workspace_.mapNames()) map_->addItem(q(label));
     for (const auto& label : workspace_.filterNames()) filter_->addItem(q(label));

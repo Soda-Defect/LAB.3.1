@@ -125,6 +125,12 @@ void Workspace::setRoot(const std::string& s) {
 void Workspace::insert(const std::string& path, int slot, const std::string& s) {
     std::visit([&](auto& p) { p.trees[active_].Insert(path, static_cast<std::size_t>(slot), Codec<ValueOf<decltype(p)>>::parse(s)); }, data_);
 }
+std::string Workspace::insertByRange(const std::string& s, int minimum, int maximum) {
+    if (type_ != DataType::Integer) {
+        throw std::invalid_argument("Вставка по отрезку доступна для целых чисел.");
+    }
+    return std::get<TreePair<int>>(data_).trees[active_].InsertByRange(Codec<int>::parse(s), minimum, maximum);
+}
 void Workspace::setValue(const std::string& path, const std::string& s) {
     std::visit([&](auto& p) { p.trees[active_].At(path) = Codec<ValueOf<decltype(p)>>::parse(s); }, data_);
 }

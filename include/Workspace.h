@@ -28,6 +28,7 @@ public:
     void clear();
     void setRoot(const std::string& value);
     void insert(const std::string& parent, int slot, const std::string& value);
+    std::string insertByRange(const std::string& value, int minimum, int maximum);
     void setValue(const std::string& path, const std::string& value);
     std::string at(const std::string& path, const std::string& relative = "", bool useRelative = false) const;
     bool contains(const std::string& value) const;

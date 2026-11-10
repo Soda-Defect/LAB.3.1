@@ -16,6 +16,21 @@ TEST("Workspace validates indexes, input values and child slots") {
     CHECK(w.at("2")=="20"); CHECK(w.at("2","^",true)=="10");
     CHECK(w.contains("10")); CHECK(!w.contains("99"));
 }
+TEST("Workspace inserts integer values by range into the active tree") {
+    Workspace w;
+    w.setRoot("50");
+    w.insert("", 3, "85");
+    CHECK(w.insertByRange("99", 0, 99) == "33");
+    CHECK(w.at("33") == "99");
+    THROWS_AS(w.insertByRange("3.5", 0, 99), std::invalid_argument);
+    CHECK(w.size() == 3);
+    w.setActive(1);
+    CHECK(w.insertByRange("-2", -5, 5).empty());
+    CHECK(w.at("") == "-2"); CHECK(w.otherSize() == 3);
+    w.setType(DataType::Real);
+    THROWS_AS(w.insertByRange("1", 0, 99), std::invalid_argument);
+    CHECK(w.size() == 0);
+}
 TEST("Workspace operations keep both trees independent") {
     Workspace w; w.setRoot("1"); w.insert("",1,"2"); w.copyToOther();
     CHECK(w.equal()); w.setValue("1","3"); CHECK(!w.equal());

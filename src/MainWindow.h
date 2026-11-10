@@ -5,6 +5,7 @@
 #include <functional>
 
 class QComboBox;
+class QGroupBox;
 class QLineEdit;
 class QPlainTextEdit;
 class QLabel;
@@ -24,6 +25,7 @@ public:
 
 private:
     lab::Workspace workspace_;
+    QGroupBox* rangeInsert_;
     QComboBox *type_, *active_, *map_, *filter_, *storage_;
     QLineEdit *value_, *path_, *relative_, *order_, *format_, *parameter_;
     QSpinBox *slot_, *count_, *minimum_, *maximum_, *seed_;

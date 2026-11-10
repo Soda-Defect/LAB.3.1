@@ -30,6 +30,26 @@ private slots:
         QCOMPARE(get<QTreeWidget>(w,"treeWidget")->topLevelItemCount(),1);
         QCOMPARE(get<QTreeWidget>(w,"treeWidget")->topLevelItem(0)->childCount(),1);
     }
+    void insertsByRange() {
+        MainWindow w;
+        root(w, "50");
+        enter(w, "pathEdit", "invalid");
+        get<QSpinBox>(w, "slotSpin")->setValue(1);
+        enter(w, "valueEdit", "66");
+        click(w, "rangeInsertButton");
+        QCOMPARE(get<QLineEdit>(w, "pathEdit")->text(), QString("3"));
+        enter(w, "valueEdit", "99");
+        click(w, "rangeInsertButton");
+        QCOMPARE(QString::fromStdString(w.workspace().at("33")), QString("99"));
+        enter(w, "valueEdit", "100");
+        click(w, "rangeInsertButton");
+        QCOMPARE(w.workspace().size(), std::size_t(3));
+        get<QSpinBox>(w, "rangeMaximumSpin")->setValue(100);
+        click(w, "rangeInsertButton");
+        QCOMPARE(w.workspace().size(), std::size_t(4));
+        get<QComboBox>(w, "typeCombo")->setCurrentIndex(1);
+        QVERIFY(!get<QPushButton>(w, "rangeInsertButton")->isEnabled());
+    }
     void invalidInputReportsErrorWithoutMutation() {
         MainWindow w; root(w,"10"); enter(w,"valueEdit","bad"); click(w,"insertButton");
         QCOMPARE(w.workspace().size(),std::size_t(1));
