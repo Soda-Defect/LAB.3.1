@@ -256,14 +256,65 @@ private:
         return root->value;
     }
 
-    T& InsertChild(Node<T>* parent, size_t slot, const T& value) {
+    Node<T>* InsertChild(Node<T>* parent, size_t slot, const T& value) {
         if (parent->children[slot]) {
             throw std::logic_error("Child slot is occupied");
         }
         Node<T>* child = new Node<T>(value, parent);
         parent->children[slot] = child;
         ++size;
-        return child->value;
+        return child;
+    }
+
+    static void CheckRangeBounds(int minimum, int maximum) {
+        if (minimum > maximum) {
+            throw std::invalid_argument("Range minimum must not exceed maximum");
+        }
+    }
+
+    // Второй элемент результата указывает, состоит ли отрезок нового узла из одного числа.
+    std::pair<Node<T>*, bool> InsertByRangeImpl(const T& value, int minimum, int maximum, std::string* path) {
+        if (value < minimum || value > maximum) {
+            throw std::out_of_range("Value is outside the insertion range");
+        }
+        if (!root) {
+            SetRoot(value);
+            return {root, minimum == maximum};
+        }
+
+        Node<T>* parent = root;
+        // Широкий тип позволяет вычислить длину даже для [INT_MIN, INT_MAX].
+        long long low = minimum;
+        long long high = maximum;
+        for (;;) {
+            const long long count = high - low + 1;
+            // При одном числе используется левый слот, при двух — левый и правый.
+            const long long leftCount = std::max(1LL, count / 3);
+            const long long middleCount = (count - leftCount) / 2;
+            const long long middleStart = low + leftCount;
+            const long long rightStart = middleStart + middleCount;
+
+            size_t slot;
+            if (value < middleStart) {
+                slot = 0;
+                high = middleStart - 1;
+            } else if (value < rightStart) {
+                slot = 1;
+                low = middleStart;
+                high = rightStart - 1;
+            } else {
+                slot = 2;
+                low = rightStart;
+            }
+
+            if (path) {
+                path->push_back(static_cast<char>('1' + slot));
+            }
+            if (!parent->children[slot]) {
+                return {InsertChild(parent, slot, value), low == high};
+            }
+            parent = parent->children[slot];
+        }
     }
 
     size_t RemoveNode(Node<T>* node) {
@@ -563,56 +614,36 @@ public:
 
     T& Insert(std::string_view parentPath, size_t childNumber, const T& value) {
         const size_t slot = Slot(childNumber);
-        return InsertChild(Resolve(root, parentPath), slot, value);
+        return InsertChild(Resolve(root, parentPath), slot, value)->value;
     }
 
-    // Возвращает путь вставленного узла (пустая строка для корня).
     std::string InsertByRange(const T& value, int minimum, int maximum) {
         static_assert(std::is_same_v<T, int>, "Range insertion requires TernaryTree<int>");
-        if (minimum > maximum) {
-            throw std::invalid_argument("Range minimum must not exceed maximum");
-        }
-        if (value < minimum || value > maximum) {
-            throw std::out_of_range("Value is outside the insertion range");
-        }
-        if (!root) {
-            SetRoot(value);
-            return {};
-        }
-
+        CheckRangeBounds(minimum, maximum);
         std::string path;
-        Node<T>* parent = root;
-        // Широкий тип позволяет вычислить длину даже для [INT_MIN, INT_MAX].
-        long long low = minimum;
-        long long high = maximum;
-        for (;;) {
-            const long long count = high - low + 1;
-            // При одном числе используется левый слот, при двух — левый и правый.
-            const long long leftCount = std::max(1LL, count / 3);
-            const long long middleCount = (count - leftCount) / 2;
-            const long long middleStart = low + leftCount;
-            const long long rightStart = middleStart + middleCount;
+        InsertByRangeImpl(value, minimum, maximum, &path);
+        return path;
+    }
 
-            size_t slot;
-            if (value < middleStart) {
-                slot = 0;
-                high = middleStart - 1;
-            } else if (value < rightStart) {
-                slot = 1;
-                low = middleStart;
-                high = rightStart - 1;
+    template <typename NextValue>
+    static TernaryTree GenerateByRange(size_t count, int minimum, int maximum, NextValue&& nextValue) {
+        static_assert(std::is_same_v<T, int>, "Range generation requires TernaryTree<int>");
+        CheckRangeBounds(minimum, maximum);
+        TernaryTree result;
+        std::unordered_map<int, Node<T>*> tails;
+        for (size_t i = 0; i < count; ++i) {
+            const int value = nextValue();
+            const auto tail = tails.find(value);
+            if (tail != tails.end()) {
+                tail->second = result.InsertChild(tail->second, 0, value);
             } else {
-                slot = 2;
-                low = rightStart;
+                const auto [node, singleton] = result.InsertByRangeImpl(value, minimum, maximum, nullptr);
+                if (singleton) {
+                    tails.emplace(value, node);
+                }
             }
-
-            path.push_back(static_cast<char>('1' + slot));
-            if (!parent->children[slot]) {
-                InsertChild(parent, slot, value);
-                return path;
-            }
-            parent = parent->children[slot];
         }
+        return result;
     }
 
     T& At(std::string_view path) { return Resolve(root, path)->value; }

@@ -107,7 +107,16 @@ private slots:
         for(int i=0;i<values.size();++i){MainWindow w;get<QComboBox>(w,"typeCombo")->setCurrentIndex(i);root(w,values[i]);QCOMPARE(w.workspace().size(),std::size_t(1));}
     }
     void generatorAndTypeReset() {
-        MainWindow w;get<QSpinBox>(w,"countSpin")->setValue(31);click(w,"generateButton");QCOMPARE(w.workspace().size(),std::size_t(31));
+        MainWindow w;
+        get<QSpinBox>(w, "countSpin")->setValue(31);
+        click(w, "generateButton");
+        QCOMPARE(w.workspace().size(), std::size_t(31));
+        for (const auto& node : w.workspace().snapshot()) {
+            if (node.path.empty()) continue;
+            const int value = std::stoi(node.value);
+            const char branch = value < 33 ? '1' : value < 66 ? '2' : '3';
+            QCOMPARE(node.path.front(), branch);
+        }
         click(w,"copyButton");get<QComboBox>(w,"typeCombo")->setCurrentIndex(1);QCOMPARE(w.workspace().size(),std::size_t(0));QCOMPARE(w.workspace().otherSize(),std::size_t(0));
     }
     void selectionFillsPathAndValue() {

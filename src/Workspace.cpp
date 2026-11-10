@@ -81,8 +81,7 @@ std::string pathFor(std::size_t index) {
 }
 
 template<class T> T generatedValue(int n, std::mt19937& random) {
-    if constexpr (std::is_same_v<T, int>) return n;
-    else if constexpr (std::is_same_v<T, double>) return n / 10.0;
+    if constexpr (std::is_same_v<T, double>) return n / 10.0;
     else if constexpr (std::is_same_v<T, std::complex<double>>) return {n / 10.0, n / 20.0};
     else if constexpr (std::is_same_v<T, std::string>) return "строка " + std::to_string(n);
     else if constexpr (std::is_same_v<T, Function>) {
@@ -286,13 +285,19 @@ void Workspace::generate(std::size_t count, int minimum, int maximum, unsigned s
     std::uniform_int_distribution<int> distribution(minimum, maximum);
     std::visit([&](auto& p) {
         using T = ValueOf<decltype(p)>;
-        TernaryTree<T> result;
-        for (std::size_t i = 0; i < count; ++i) {
-            const T value = generatedValue<T>(distribution(random), random);
-            if (i == 0) result.SetRoot(value);
-            else result.Insert(pathFor((i - 1) / 3), (i - 1) % 3 + 1, value);
+        if constexpr (std::is_same_v<T, int>) {
+            p.trees[active_] = TernaryTree<int>::GenerateByRange(count, minimum, maximum, [&] {
+                return distribution(random);
+            });
+        } else {
+            TernaryTree<T> result;
+            for (std::size_t i = 0; i < count; ++i) {
+                const T value = generatedValue<T>(distribution(random), random);
+                if (i == 0) result.SetRoot(value);
+                else result.Insert(pathFor((i - 1) / 3), (i - 1) % 3 + 1, value);
+            }
+            p.trees[active_] = std::move(result);
         }
-        p.trees[active_] = std::move(result);
     }, data_);
 }
 } // namespace lab

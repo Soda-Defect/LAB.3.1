@@ -192,7 +192,7 @@ void MainWindow::buildUi() {
     controls->addTab(serialization, "Строка");
 
     auto* generation = new QWidget; auto* gen = new QVBoxLayout(generation);
-    auto* genHelp = new QLabel("Генератор заменяет активное дерево. Узлы располагаются по уровням. Для вещественных чисел границы делятся на 10; для комплексных формируется (n/10,n/20); для функций выбирается имя из каталога.");
+    auto* genHelp = new QLabel("Генератор заменяет активное дерево. Для целых чисел потомок выбирается по отрезку между заданными минимумом и максимумом. Для остальных типов узлы располагаются по уровням. Для вещественных чисел используется n/10, для комплексных (n/10,n/20), для функций выбирается имя из каталога.");
     genHelp->setWordWrap(true); gen->addWidget(genHelp);
     auto* genFields = new QFormLayout;
     count_ = new QSpinBox; count_->setObjectName("countSpin"); count_->setRange(0,100000); count_->setValue(13);

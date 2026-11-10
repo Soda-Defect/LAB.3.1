@@ -1,5 +1,6 @@
 #include "Test.h"
 #include "Workspace.h"
+#include <random>
 
 using namespace lab;
 namespace {
@@ -108,6 +109,28 @@ TEST("Generation is reproducible and supports every UI type") {
         a.generate(100,-10,20,42); b.generate(100,-10,20,42); CHECK(encoded(a)==encoded(b)); CHECK(a.size()==100);
         a.generate(0,0,1,42); CHECK(a.size()==0);
     }
+}
+TEST("Integer generation matches inserting the same values by range") {
+    const std::pair<int, int> ranges[] = {{0, 99}, {-3, 1}, {7, 7}};
+    for (const auto& [minimum, maximum] : ranges) {
+        constexpr std::size_t count = 100;
+        constexpr unsigned seed = 42;
+        Workspace generated, inserted;
+        generated.generate(count, minimum, maximum, seed);
+        std::mt19937 random(seed);
+        std::uniform_int_distribution<int> distribution(minimum, maximum);
+        for (std::size_t i = 0; i < count; ++i) {
+            inserted.insertByRange(std::to_string(distribution(random)), minimum, maximum);
+        }
+        CHECK(generated.size() == count);
+        CHECK(encoded(generated) == encoded(inserted));
+    }
+}
+TEST("Integer generation supports the maximum count in a one-number range") {
+    Workspace w;
+    w.generate(100000, -7, -7, 42);
+    CHECK(w.size() == 100000);
+    CHECK(w.at(std::string(99999, '1')) == "-7");
 }
 TEST("Invalid generation parameters preserve existing values") {
     Workspace w; w.setRoot("8"); const auto before=encoded(w);
