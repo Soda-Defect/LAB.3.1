@@ -8,6 +8,7 @@ class QComboBox;
 class QGroupBox;
 class QLineEdit;
 class QPlainTextEdit;
+class QProcess;
 class QLabel;
 class QSpinBox;
 class QTreeWidget;
@@ -18,6 +19,7 @@ class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
     explicit MainWindow(QWidget* parent = nullptr);
+    ~MainWindow() override;
     const lab::Workspace& workspace() const { return workspace_; }
     // Эти методы также позволяют проверить файловый обмен без модальных диалогов.
     void saveToPath(const QString& path);
@@ -34,8 +36,10 @@ private:
     QTreeWidget* tree_;
     QGraphicsView* view_;
     QGraphicsScene* scene_;
+    QProcess* testProcess_;
 
     void buildUi();
+    QWidget* createTestControls();
     void updateTypeControls();
     void refresh();
     void drawTree(const std::deque<lab::ViewNode>& nodes);

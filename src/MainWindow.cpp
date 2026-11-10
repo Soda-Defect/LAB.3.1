@@ -1,6 +1,8 @@
 #include "MainWindow.h"
 
 #include <QComboBox>
+#include <QCoreApplication>
+#include <QDir>
 #include <QFile>
 #include <QFileDialog>
 #include <QFormLayout>
@@ -18,6 +20,7 @@
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPainter>
+#include <QProcess>
 #include <QPushButton>
 #include <QSaveFile>
 #include <QScrollArea>
@@ -68,10 +71,18 @@ public:
 };
 } // namespace
 
-MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
+MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), testProcess_(new QProcess(this)) {
     setWindowTitle(QStringLiteral("ЛР 1 · 3-арное дерево"));
     resize(1440, 920);
     buildUi(); updateTypeControls(); refresh();
+}
+
+MainWindow::~MainWindow() {
+    testProcess_->disconnect(this);
+    if (testProcess_->state() != QProcess::NotRunning) {
+        testProcess_->kill();
+        testProcess_->waitForFinished();
+    }
 }
 
 void MainWindow::buildUi() {
@@ -204,6 +215,7 @@ void MainWindow::buildUi() {
     rightLayout->addWidget(displays, 1);
     auto* fit = new QPushButton("Уместить схему"); connect(fit, &QPushButton::clicked, this, [this] { view_->fitInView(scene_->sceneRect(), Qt::KeepAspectRatio); }); rightLayout->addWidget(fit);
     log_ = new QPlainTextEdit; log_->setObjectName("logEdit"); log_->setReadOnly(true); log_->setMaximumBlockCount(500); log_->setMaximumHeight(180);
+    rightLayout->addWidget(createTestControls());
     rightLayout->addWidget(new QLabel("Результаты и ошибки")); rightLayout->addWidget(log_); splitter->addWidget(right);
     splitter->setStretchFactor(0,0); splitter->setStretchFactor(1,1);
     root->addWidget(splitter, 1); setCentralWidget(central);
@@ -217,6 +229,51 @@ void MainWindow::buildUi() {
         path_->setText(item->data(0, Qt::UserRole).toString());
         value_->setText(item->data(0, Qt::UserRole + 1).toString());
     });
+}
+
+QWidget* MainWindow::createTestControls() {
+    const auto makeButton = [this](const QString& label, const char* name,
+                                  const QString& program, const QStringList& arguments) {
+        auto* testButton = new QPushButton(label);
+        testButton->setObjectName(name);
+        testButton->setEnabled(!program.isEmpty());
+        if (program.isEmpty()) {
+            testButton->setToolTip("Этот набор тестов отключён при сборке.");
+        }
+        connect(testButton, &QPushButton::clicked, this, [this, program, arguments] {
+            const QDir directory(QCoreApplication::applicationDirPath());
+            testProcess_->setWorkingDirectory(directory.absolutePath());
+            report(QString("Запуск %1…").arg(program));
+            testProcess_->start(directory.filePath(program), arguments);
+        });
+        return testButton;
+    };
+    auto* controls = row({
+        makeButton("Запустить тесты ядра", "runCoreTestsButton", LAB_CORE_TEST_EXECUTABLE, {}),
+        makeButton("Запустить тесты Qt", "runGuiTestsButton", LAB_GUI_TEST_EXECUTABLE, {"-platform", "offscreen"})
+    });
+    testProcess_->setProcessChannelMode(QProcess::MergedChannels);
+    connect(testProcess_, &QProcess::stateChanged, this, [controls](QProcess::ProcessState state) {
+        controls->setEnabled(state == QProcess::NotRunning);
+    });
+    connect(testProcess_, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
+            [this](int exitCode, QProcess::ExitStatus status) {
+        const auto output = QString::fromUtf8(testProcess_->readAllStandardOutput()).trimmed();
+        if (!output.isEmpty()) log_->appendPlainText(output);
+        if (status == QProcess::CrashExit) {
+            report("Тестовый процесс завершился аварийно.", true);
+        } else if (exitCode != 0) {
+            report(QString("Тесты завершились с кодом %1.").arg(exitCode), true);
+        } else {
+            report("Все тесты набора пройдены.");
+        }
+    });
+    connect(testProcess_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            report(QString("Не удалось запустить %1. %2").arg(testProcess_->program(), testProcess_->errorString()), true);
+        }
+    });
+    return controls;
 }
 
 void MainWindow::updateTypeControls() {

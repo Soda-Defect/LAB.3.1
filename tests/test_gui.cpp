@@ -23,6 +23,18 @@ class GuiTests : public QObject {
     void root(MainWindow& w,const QString& value) {enter(w,"valueEdit",value);click(w,"rootButton");}
 
 private slots:
+    void runsCoreTestsFromWindow() {
+        MainWindow w;
+        root(w, "42");
+        auto* log = get<QPlainTextEdit>(w, "logEdit");
+        auto* button = get<QPushButton>(w, "runCoreTestsButton");
+        QVERIFY(button->isEnabled());
+        click(w, "runCoreTestsButton");
+        QTRY_VERIFY(log->toPlainText().contains("Все тесты набора пройдены."));
+        QVERIFY(log->toPlainText().contains("[PASS]"));
+        QVERIFY(button->isEnabled());
+        QCOMPARE(QString::fromStdString(w.workspace().at("")), QString("42"));
+    }
     void createsAndInserts() {
         MainWindow w; root(w,"10"); enter(w,"valueEdit","20");
         get<QSpinBox>(w,"slotSpin")->setValue(2); click(w,"insertButton");
