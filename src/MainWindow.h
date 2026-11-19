@@ -1,51 +1,67 @@
 #pragma once
-
-#include "Workspace.h"
 #include <QMainWindow>
-#include <functional>
-
+#include <atomic>
+#include "UiDomain.h"
+#include "Benchmark.h"
+#include "TestRunner.h"
 class QComboBox;
-class QGroupBox;
 class QLineEdit;
 class QPlainTextEdit;
-class QProcess;
-class QLabel;
 class QSpinBox;
-class QTreeWidget;
+class QDoubleSpinBox;
 class QGraphicsView;
 class QGraphicsScene;
-
+class QLabel;
+class QPushButton;
+class QTableWidget;
+class QThread;
+class BenchmarkChart;
 class MainWindow : public QMainWindow {
     Q_OBJECT
-public:
-    explicit MainWindow(QWidget* parent = nullptr);
+    TreeVariant tree_, secondary_;
+    QComboBox *type_, *mode_, *order_, *action_, *map_, *predicate_, *storage_;
+    QLineEdit *value_, *path_, *base_, *parameter_, *format_, *sizes_;
+    QPlainTextEdit *input_, *secondaryInput_, *output_, *serialized_;
+    QSpinBox *generateCount_, *minimum_, *maximum_, *seed_;
+    QDoubleSpinBox *functionX_;
+    QGraphicsView *view_;
+    QGraphicsScene *scene_;
+    QLabel *stats_, *typeHint_, *testSummary_, *benchSummary_;
+    QPushButton *runTests_, *runBenchmark_, *cancelButton_;
+    QTableWidget *testTable_, *benchTable_;
+    BenchmarkChart *chart_;
+    QThread *worker_ = nullptr;
+    std::atomic_bool cancelled_{false};
+    ArrayBuffer<BenchmarkRow> benchmarks_;
+    int passed_ = 0, failed_ = 0;
+    void BuildUi();
+    void ResetType();
+    void ChangeMode();
+    void LoadValues(bool secondary = false);
+    void Generate();
+    void Apply();
+    void Serialize();
+    void Deserialize(bool secondary = false);
+    void Refresh();
+    void FitGraph();
+    void ReportError(const std::exception &e);
+    void StartTests();
+    void StartBenchmark();
+    void WorkerFinished();
+    void SaveText(QPlainTextEdit *source, const QString &filter);
+    void LoadText();
+    TraversalOrder Order() const;
+
+  public:
+    explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override;
-    const lab::Workspace& workspace() const { return workspace_; }
-    // Эти методы также позволяют проверить файловый обмен без модальных диалогов.
-    void saveToPath(const QString& path);
-    void loadFromPath(const QString& path);
-
-private:
-    lab::Workspace workspace_;
-    QGroupBox* rangeInsert_;
-    QComboBox *type_, *active_, *map_, *filter_, *storage_;
-    QLineEdit *value_, *path_, *relative_, *order_, *format_, *parameter_;
-    QSpinBox *slot_, *count_, *minimum_, *maximum_, *seed_;
-    QPlainTextEdit *text_, *log_;
-    QLabel *summary_, *hint_, *notice_;
-    QTreeWidget* tree_;
-    QGraphicsView* view_;
-    QGraphicsScene* scene_;
-    QProcess* testProcess_;
-
-    void buildUi();
-    QWidget* createTestControls();
-    void updateTypeControls();
-    void refresh();
-    void drawTree(const std::deque<lab::ViewNode>& nodes);
-    void run(const std::function<std::string()>& action, bool redraw = true);
-    void report(const QString& message, bool error = false);
-    lab::Storage storageMode() const;
-    void saveFile();
-    void openFile();
+    bool IsBusy() const {
+        return worker_ != nullptr;
+    }
+    int PassedTests() const {
+        return passed_;
+    }
+    int FailedTests() const {
+        return failed_;
+    }
 };
