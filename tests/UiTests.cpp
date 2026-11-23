@@ -1,5 +1,8 @@
 #include "MainWindow.h"
 #include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QGraphicsScene>
+#include <QGraphicsTextItem>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPlainTextEdit>
@@ -12,6 +15,80 @@
 class UiTests : public QObject {
     Q_OBJECT
   private slots:
+    void TypeSpecificParameters() {
+        MainWindow w;
+        w.show();
+        auto *types = w.findChild<QComboBox *>("typeCombo");
+        auto *parameter = w.findChild<QLineEdit *>("mapParameterInput");
+        auto *parameterLabel = w.findChild<QLabel *>("mapParameterLabel");
+        auto *x = w.findChild<QDoubleSpinBox *>("functionXInput");
+        auto *xLabel = w.findChild<QLabel *>("functionXLabel");
+        QVERIFY(types && parameter && parameterLabel && x && xLabel);
+        for (int type : {0, 3, 4, 6, 4, 2, 5, 1, 3, 0}) {
+            types->setCurrentIndex(type);
+            const bool parameterVisible = type == 3 || type == 4;
+            const bool xVisible = type == 4;
+            QCOMPARE(parameter->isVisible(), parameterVisible);
+            QCOMPARE(parameterLabel->isVisible(), parameterVisible);
+            QCOMPARE(x->isVisible(), xVisible);
+            QCOMPARE(xLabel->isVisible(), xVisible);
+        }
+    }
+    void ValuesOnlyInViewsAndResults() {
+        MainWindow w;
+        w.show();
+        auto *types = w.findChild<QComboBox *>("typeCombo");
+        auto *mode = w.findChild<QComboBox *>("modeCombo");
+        auto *input = w.findChild<QPlainTextEdit *>("valuesInput");
+        auto *path = w.findChild<QLineEdit *>("pathInput");
+        auto *actions = w.findChild<QComboBox *>("actionCombo");
+        auto *apply = w.findChild<QPushButton *>("applyButton");
+        auto *output = w.findChild<QPlainTextEdit *>("operationOutput");
+        auto *scene = w.findChild<QGraphicsScene *>("treeScene");
+        QVERIFY(types && mode && input && path && actions && apply && output && scene);
+        types->setCurrentIndex(3);
+        for (int m = 0; m < 2; ++m) {
+            mode->setCurrentIndex(m);
+            input->setPlainText("101 | альфа\n202 | бета\n303 | гамма");
+            w.findChild<QPushButton *>("buildButton")->click();
+            QStringList labels;
+            for (auto *item : scene->items()) {
+                if (auto *text = qgraphicsitem_cast<QGraphicsTextItem *>(item))
+                    labels.append(text->toPlainText());
+                for (const auto &key : {"101", "202", "303"})
+                    QVERIFY(!item->toolTip().contains(key));
+            }
+            labels.sort();
+            QStringList expected{"альфа", "бета", "гамма"};
+            expected.sort();
+            QCOMPARE(labels, expected);
+            path->clear();
+            for (int action : {5, 6}) {
+                actions->setCurrentIndex(action);
+                apply->click();
+                QCOMPARE(output->toPlainText(), QString("Значение: ") +
+                                                   (m == 0 ? "альфа" : "бета"));
+            }
+            for (int action : {15, 16}) {
+                actions->setCurrentIndex(action);
+                apply->click();
+                const auto text = output->toPlainText();
+                for (const auto &key : {"101", "202", "303"})
+                    QVERIFY(!text.contains(key));
+                QVERIFY(!text.contains("| ключ |"));
+                for (const auto &value : expected)
+                    QVERIFY(text.contains(value));
+            }
+            w.findChild<QLineEdit *>("mapParameterInput")->setText("!");
+            actions->setCurrentIndex(11);
+            apply->click();
+            w.findChild<QLineEdit *>("keyInput")->setText("202");
+            actions->setCurrentIndex(4);
+            apply->click();
+            QVERIFY(output->toPlainText().contains("Значение: бета!"));
+            QVERIFY(!output->toPlainText().contains("202"));
+        }
+    }
     void TypesModesAndRoundtrips() {
         MainWindow w;
         w.show();
@@ -33,12 +110,18 @@ class UiTests : public QObject {
             for (int m = 0; m < 2; ++m) {
                 mode->setCurrentIndex(m);
                 QVERIFY(stats->text().contains("7 узлов"));
-                w.findChild<QPushButton *>("serializeButton")->click();
-                const auto serialized = text->toPlainText();
-                QVERIFY(!serialized.isEmpty());
-                w.findChild<QPushButton *>("deserializeButton")->click();
-                w.findChild<QPushButton *>("serializeButton")->click();
-                QCOMPARE(text->toPlainText(), serialized);
+                for (int storage = 0; storage < 3; ++storage) {
+                    w.findChild<QComboBox *>("storageCombo")->setCurrentIndex(storage);
+                    w.findChild<QPushButton *>("serializeButton")->click();
+                    const auto serialized = text->toPlainText();
+                    QVERIFY(!serialized.isEmpty());
+                    QVERIFY(serialized.contains("KV1"));
+                    if (storage == 2)
+                        QVERIFY(serialized.startsWith("BT_PAIRS 2"));
+                    w.findChild<QPushButton *>("deserializeButton")->click();
+                    w.findChild<QPushButton *>("serializeButton")->click();
+                    QCOMPARE(text->toPlainText(), serialized);
+                }
             }
         }
     }
@@ -49,13 +132,22 @@ class UiTests : public QObject {
         auto *apply = w.findChild<QPushButton *>("applyButton");
         auto *output = w.findChild<QPlainTextEdit *>("operationOutput");
         auto *stats = w.findChild<QLabel *>("treeStats");
-        w.findChild<QLineEdit *>("valueInput")->setText("42");
+        w.findChild<QLineEdit *>("keyInput")->setText("42");
+        w.findChild<QLineEdit *>("valueInput")->setText("-100");
         actions->setCurrentIndex(0);
         apply->click();
         QVERIFY(stats->text().contains("8 узлов"));
         actions->setCurrentIndex(4);
         apply->click();
         QVERIFY(output->toPlainText().contains("Найдено"));
+        QVERIFY(output->toPlainText().contains("Значение: -100"));
+        actions->setCurrentIndex(18);
+        w.findChild<QLineEdit *>("valueInput")->setText("777");
+        apply->click();
+        QVERIFY(output->toPlainText().contains("Значение изменено"));
+        actions->setCurrentIndex(4);
+        apply->click();
+        QVERIFY(output->toPlainText().contains("Значение: 777"));
         w.findChild<QLineEdit *>("pathInput")->setText("invalid");
         actions->setCurrentIndex(5);
         apply->click();
@@ -78,6 +170,61 @@ class UiTests : public QObject {
         QVERIFY(output->toPlainText().startsWith("Ошибка:"));
         QVERIFY(stats->text().contains("8 узлов"));
     }
+    void KeyValueOperations() {
+        MainWindow w;
+        w.show();
+        auto *types = w.findChild<QComboBox *>("typeCombo");
+        auto *mode = w.findChild<QComboBox *>("modeCombo");
+        auto *input = w.findChild<QPlainTextEdit *>("valuesInput");
+        auto *key = w.findChild<QLineEdit *>("keyInput");
+        auto *value = w.findChild<QLineEdit *>("valueInput");
+        auto *action = w.findChild<QComboBox *>("actionCombo");
+        auto *apply = w.findChild<QPushButton *>("applyButton");
+        auto *output = w.findChild<QPlainTextEdit *>("operationOutput");
+        auto *stats = w.findChild<QLabel *>("treeStats");
+        types->setCurrentIndex(3);
+        for (int m = 0; m < 2; ++m) {
+            mode->setCurrentIndex(m);
+            input->setPlainText("20 | а\n10 | я\n30 | б");
+            w.findChild<QPushButton *>("buildButton")->click();
+            QVERIFY(stats->text().contains("3 узлов"));
+            key->setText("10");
+            value->setText("не участвует в поиске");
+            action->setCurrentIndex(4);
+            apply->click();
+            QVERIFY(output->toPlainText().contains("Значение: я"));
+            w.findChild<QLineEdit *>("mapParameterInput")->setText("!");
+            action->setCurrentIndex(11);
+            apply->click();
+            action->setCurrentIndex(4);
+            apply->click();
+            QVERIFY(output->toPlainText().contains("Значение: я!"));
+            w.findChild<QLineEdit *>("filterKeyInput")->setText("20");
+            action->setCurrentIndex(12);
+            apply->click();
+            QVERIFY(stats->text().contains("2 узлов"));
+            action->setCurrentIndex(4);
+            apply->click();
+            QCOMPARE(output->toPlainText(), QString("Ключ не найден."));
+            key->setText("30");
+            value->setText("новые данные");
+            action->setCurrentIndex(18);
+            apply->click();
+            key->setText("20");
+            action->setCurrentIndex(2);
+            apply->click();
+            QVERIFY(stats->text().contains("1 узлов"));
+            key->setText("30");
+            action->setCurrentIndex(4);
+            apply->click();
+            QVERIFY(output->toPlainText().contains("Значение: новые данные"));
+            key->setText("некорректный ключ");
+            action->setCurrentIndex(0);
+            apply->click();
+            QVERIFY(output->toPlainText().startsWith("Ошибка:"));
+            QVERIFY(stats->text().contains("1 узлов"));
+        }
+    }
     void TestsStartThroughButton() {
         MainWindow w;
         w.show();
@@ -86,7 +233,7 @@ class UiTests : public QObject {
         QVERIFY(w.IsBusy());
         QTRY_VERIFY_WITH_TIMEOUT(!w.IsBusy(), 120000);
         QCOMPARE(w.FailedTests(), 0);
-        QCOMPARE(w.PassedTests(), 59);
+        QCOMPARE(w.PassedTests(), 73);
         QCOMPARE(w.findChild<QTableWidget *>("testTable")->rowCount(), w.PassedTests());
         QVERIFY(w.findChild<QLabel *>("testSummary")->text().contains("Завершено"));
         auto *table = w.findChild<QTableWidget *>("testTable");

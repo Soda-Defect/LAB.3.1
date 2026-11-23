@@ -21,15 +21,39 @@ template <class T> QString ValuesText(const DynamicArray<T> &values, int limit =
         out += QString("\n… ещё %1 значений").arg(values.GetSize() - limit);
     return out;
 }
-template <class T> DynamicArray<T> ParseLines(const QString &text) {
-    ArrayBuffer<T> result;
+template <class K, class T> QString EntryText(const KeyValue<K, T> &entry) {
+    return Q(ValueCodec<K>::Encode(entry.key)) + " | " + Q(ValueCodec<T>::Encode(entry.value));
+}
+template <class K, class T>
+QString EntriesText(const DynamicArray<KeyValue<K, T>> &entries, int limit = 200) {
+    QString out;
+    for (int i = 0; i < qMin(entries.GetSize(), limit); ++i) {
+        if (i)
+            out += "\n";
+        out += EntryText(entries.At(i));
+    }
+    if (entries.GetSize() > limit)
+        out += QString("\n… ещё %1 пар").arg(entries.GetSize() - limit);
+    return out;
+}
+template <class T> DynamicArray<KeyValue<int, T>> ParseEntries(const QString &text) {
+    ArrayBuffer<KeyValue<int, T>> result;
     const auto lines = text.split('\n');
-    for (const QString &line : lines) {
-        if constexpr (std::is_same_v<T, std::string>) {
-            if (!line.isEmpty())
-                result.Push(S(line));
-        } else if (!line.trimmed().isEmpty())
-            result.Push(ValueCodec<T>::Decode(S(line.trimmed())));
+    for (int i = 0; i < lines.size(); ++i) {
+        const auto &line = lines.at(i);
+        if (line.trimmed().isEmpty())
+            continue;
+        const int separator = line.indexOf('|');
+        if (separator < 0)
+            throw ParseException("Строка " + std::to_string(i + 1) +
+                                 ": требуется формат «ключ | значение»");
+        const int key = ValueCodec<int>::Decode(S(line.left(separator).trimmed()));
+        QString payload = line.mid(separator + 1);
+        if (payload.startsWith(' '))
+            payload.remove(0, 1);
+        if constexpr (!std::is_same_v<T, std::string>)
+            payload = payload.trimmed();
+        result.Push({key, ValueCodec<T>::Decode(S(payload))});
     }
     return result.ToArray();
 }

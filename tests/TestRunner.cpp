@@ -24,9 +24,6 @@ struct TrackedValue {
     bool operator==(const TrackedValue &other) const {
         return value == other.value;
     }
-    bool operator<(const TrackedValue &other) const {
-        return value < other.value;
-    }
 };
 void Check(bool condition, const std::string &message = "Условие проверки не выполнено") {
     if (!condition)
@@ -45,31 +42,39 @@ template <class T> void Same(const DynamicArray<T> &a, const DynamicArray<T> &b)
     for (int i = 0; i < a.GetSize(); ++i)
         Check(a.At(i) == b.At(i), "Значения не совпадают по индексу " + std::to_string(i));
 }
-BinaryTree<int> Example(bool search = false) {
+BinaryTree<int, int> Example(bool search = false) {
     int a[] = {8, 4, 12, 2, 6, 10, 14};
-    DynamicArray<int> values(a, 7);
-    return BinaryTree<int>::FromLevelOrder(values, search);
+    DynamicArray<KeyValue<int, int>> values(7);
+    for (int i = 0; i < 7; ++i)
+        values[i] = {a[i], a[i]};
+    return BinaryTree<int, int>::FromLevelOrder(values, search);
+}
+std::string Record(int id, int parent, char side, int key, int value) {
+    const auto payload = ValueCodec<KeyValue<int, int>>::Encode({key, value});
+    return std::to_string(id) + " " + std::to_string(parent) + " " + side + " " +
+           std::to_string(payload.size()) + ":" + payload + "\n";
 }
 template <class T> void TypeRoundtrip(const T &a, const T &b) {
-    BinaryTree<T> tree;
-    tree.Insert(a);
-    tree.Insert(b);
-    Check(tree.Contains(b));
-    auto copy = BinaryTree<T>::FromString(tree.ToString());
+    BinaryTree<int, T> tree;
+    tree.Insert(20, a);
+    tree.Insert(10, b);
+    Check(tree.Contains(10) && tree.Get(10) == b);
+    auto copy = BinaryTree<int, T>::FromString(tree.ToString());
     Check(copy == tree);
-    Check(BinaryTree<T>::FromParentList(tree.ToParentList()) == tree);
+    Check(BinaryTree<int, T>::FromParentList(tree.ToParentList()) == tree);
     auto mapped = tree.Map([](const T &v) { return v; });
     Check(mapped == tree);
-    Check(tree.Where([](const T &) { return true; }).Count() == 2);
+    Check(tree.Where([](int, const T &) { return true; }).Count() == 2);
     Check(tree.Reduce(0, [](int n, const T &) { return n + 1; }) == 2);
-    BinaryTree<T> bst(true);
-    bst.Insert(a);
-    bst.Insert(b);
+    BinaryTree<int, T> bst(true);
+    bst.Insert(20, a);
+    bst.Insert(10, b);
     bst.Balance();
-    Check(bst.ValidateSearch());
-    Check(bst.Contains(a));
-    Check(bst.Erase(a));
+    Check(bst.ValidateSearch() && bst.Get(10) == b);
+    Check(bst.Contains(20));
+    Check(bst.Erase(20));
 }
+
 }
 ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)> &progress,
                                     const std::atomic_bool *cancel) {
@@ -97,7 +102,7 @@ ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)
             progress(r);
     };
     test("Пустое дерево и операции над ним", [] {
-        BinaryTree<int> t;
+        BinaryTree<int, int> t;
         Check(t.Count() == 0 && t.Height() == 0);
         Check(!t.Contains(3) && !t.Erase(3));
         Check(t.ToString() == "#");
@@ -122,13 +127,13 @@ ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)
                 Check(actual[i] == orders[o][i]);
         });
     test("Вставка по пути и занятая позиция", [] {
-        BinaryTree<int> t;
-        t.InsertAt("", 1);
-        t.InsertAt("R", 2);
-        t.InsertAt("RL", 3);
+        BinaryTree<int, int> t;
+        t.InsertAt("", 1, 1);
+        t.InsertAt("R", 2, 2);
+        t.InsertAt("RL", 3, 3);
         Check(t.AtPath("RL") == 3);
-        Throws<PathException>([&] { t.InsertAt("R", 9); });
-        Throws<PathException>([&] { t.InsertAt("LL", 9); });
+        Throws<PathException>([&] { t.InsertAt("R", 9, 9); });
+        Throws<PathException>([&] { t.InsertAt("LL", 9, 9); });
         Check(t.Count() == 3);
     });
     test("Абсолютные, относительные пути и кириллица", [] {
@@ -157,9 +162,9 @@ ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)
         Check(t.Erase(8) && t.Count() == 6 && !t.Contains(8));
         Check(t.Erase(2) && t.Count() == 5);
         Check(!t.Erase(100));
-        BinaryTree<int> d;
-        d.Insert(1);
-        d.Insert(1);
+        BinaryTree<int, int> d;
+        d.Insert(1, 1);
+        d.Insert(1, 1);
         Check(d.Erase(1) && d.Count() == 1 && d.Contains(1));
         Check(d.Erase(1) && d.Empty());
     });
@@ -180,12 +185,12 @@ ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)
     test("Проверка структуры и значений при поиске поддерева", [] {
         auto t = Example();
         Check(t.ContainsSubtree(t.Subtree(4)));
-        BinaryTree<int> wrong;
-        wrong.InsertAt("", 4);
-        wrong.InsertAt("R", 2);
-        wrong.InsertAt("L", 6);
+        BinaryTree<int, int> wrong;
+        wrong.InsertAt("", 4, 4);
+        wrong.InsertAt("R", 2, 2);
+        wrong.InsertAt("L", 6, 6);
         Check(!t.ContainsSubtree(wrong));
-        Check(t.ContainsSubtree(BinaryTree<int>{}));
+        Check(t.ContainsSubtree(BinaryTree<int, int>{}));
     });
     test("Преобразование сохраняет форму и допускает смену типа", [] {
         auto t = Example();
@@ -195,9 +200,9 @@ ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)
     });
     test("Фильтрация и уплотнение подходящих значений", [] {
         auto t = Example();
-        auto b = t.Where([](int v) { return v > 6; });
+        auto b = t.Where([](int key, int) { return key > 6; });
         Check(b.Count() == 4 && b.Contains(8) && b.Contains(14) && !b.Contains(6));
-        Check(t.Where([](int) { return false; }).Empty());
+        Check(t.Where([](int, int) { return false; }).Empty());
     });
     test("Свёртка с выбранным обходом и начальным значением", [] {
         auto t = Example();
@@ -210,19 +215,19 @@ ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)
         auto a = Example();
         auto b = a + a;
         Check(b.Count() == 14);
-        Check((a + BinaryTree<int>{}).Count() == 7);
-        a += 42;
+        Check((a + BinaryTree<int, int>{}).Count() == 7);
+        a += {42, 42};
         Check(a.Contains(42));
         Check(a != Example());
     });
     test("Дерево поиска: вставка, повторы и проверка порядка", [] {
-        BinaryTree<int> t(true);
+        BinaryTree<int, int> t(true);
         for (int v : {8, 4, 12, 4, 10, 14})
-            t.Insert(v);
+            t.Insert(v, v);
         Check(t.ValidateSearch() && t.Count() == 6);
         Check(t.Contains(4) && !t.Contains(6));
         Check(t.Erase(4) && t.Contains(4));
-        Throws<OperationException>([&] { t.InsertAt("LL", 2); });
+        Throws<OperationException>([&] { t.InsertAt("LL", 2, 2); });
     });
     test("Дерево поиска: удаление узлов с разным числом детей", [] {
         auto t = Example(true);
@@ -234,9 +239,9 @@ ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)
         Check(t.Empty());
     });
     test("Дерево поиска: уменьшение высоты при балансировке", [] {
-        BinaryTree<int> t(true);
+        BinaryTree<int, int> t(true);
         for (int i = 0; i < 1000; ++i)
-            t.Insert(i);
+            t.Insert(i, i);
         Check(t.Height() == 1000);
         const auto before = t.Values(TraversalOrder::LKR);
         t.Balance();
@@ -244,20 +249,21 @@ ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)
         Same(before, t.Values(TraversalOrder::LKR));
     });
     test("Дерево поиска: балансировка одинаковых значений", [] {
-        BinaryTree<int> t(true);
+        BinaryTree<int, int> t(true);
         for (int i = 0; i < 100; ++i)
-            t.Insert(3);
+            t.Insert(3, 3);
         t.Balance();
         Check(t.ValidateSearch() && t.Height() <= 7);
         while (t.Erase(3)) {
         }
         Check(t.Empty());
     });
-    test("Преобразование сбрасывает режим поиска; фильтр и слияние сохраняют", [] {
+    test("Преобразование, фильтр и слияние сохраняют порядок ключей", [] {
         auto t = Example(true);
         auto m = t.Map([](int x) { return -x; });
-        Check(!m.IsSearchTree());
-        auto w = t.Where([](int x) { return x > 5; });
+        Check(m.IsSearchTree() && m.ValidateSearch());
+        Same(m.Keys(), t.Keys());
+        auto w = t.Where([](int key, int) { return key > 5; });
         Check(w.IsSearchTree() && w.ValidateSearch());
         auto b = t + t;
         Check(b.Count() == 14 && b.ValidateSearch());
@@ -266,22 +272,22 @@ ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)
         test(std::string("Сохранение и чтение: обход ") + orderNames[o], [o] {
             auto t = Example();
             auto order = static_cast<TraversalOrder>(o);
-            Check(BinaryTree<int>::FromString(t.ToString(order), order) == t);
+            Check(BinaryTree<int, int>::FromString(t.ToString(order), order) == t);
         });
     test("Пользовательский формат и символы Юникода", [] {
         auto t = Example();
         for (auto f : {"{К}(Л)[П]", "[R]{K}(L)", "<L>(R){K}"}) {
-            Check(BinaryTree<int>::FromString(t.ToString(f), f) == t);
+            Check(BinaryTree<int, int>::FromString(t.ToString(f), f) == t);
         }
-        Check(BinaryTree<int>::FromString(t.ToString("{L](K)[R}"), "{L](K)[R}") == t);
+        Check(BinaryTree<int, int>::FromString(t.ToString("{L](K)[R}"), "{L](K)[R}") == t);
     });
     test("Строки со скобками, Юникодом, переносом и нулевым байтом", [] {
-        BinaryTree<std::string> t;
-        t.Insert(std::string("#{}[]():\n\0abc", 14));
-        t.Insert("Привет мир");
-        t.Insert("");
-        Check(BinaryTree<std::string>::FromString(t.ToString("[R](K){L}"), "[R](K){L}") == t);
-        Check(BinaryTree<std::string>::FromParentList(t.ToParentList()) == t);
+        BinaryTree<int, std::string> t;
+        t.Insert(3, std::string("#{}[]():\n\0abc", 14));
+        t.Insert(1, "Привет мир");
+        t.Insert(2, "");
+        Check(BinaryTree<int, std::string>::FromString(t.ToString("[R](K){L}"), "[R](K){L}") == t);
+        Check(BinaryTree<int, std::string>::FromParentList(t.ToParentList()) == t);
     });
     test("Отклонение некорректного формата", [] {
         for (auto f : {"", "KLR", "{K}(K)[R]", "{X}(L)[R]", "aKb(L)[R]"})
@@ -290,37 +296,45 @@ ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)
     test("Отклонение некорректного текста дерева", [] {
         for (auto s : {"", "{1:8}(#)", "{99:8}(#)[#]", "{1:x}(#)[#]", "#extra",
                        "{999999999999999999999999:1}(#)[#]"})
-            Throws<ParseException>([&] { BinaryTree<int>::FromString(s); });
+            Throws<ParseException>([&] { BinaryTree<int, int>::FromString(s); });
     });
     test("Отклонение нарушенного порядка дерева поиска при чтении", [] {
-        BinaryTree<int> t;
-        t.Insert(1);
-        t.Insert(9);
+        BinaryTree<int, int> t;
+        t.Insert(1, 1);
+        t.Insert(9, 9);
         Throws<ParseException>(
-            [&] { BinaryTree<int>::FromString(t.ToString(), "{K}(L)[R]", true); });
-        Throws<ParseException>([&] { BinaryTree<int>::FromParentList(t.ToParentList(), true); });
+            [&] { BinaryTree<int, int>::FromString(t.ToString(), "{K}(L)[R]", true); });
+        Throws<ParseException>([&] { BinaryTree<int, int>::FromParentList(t.ToParentList(), true); });
     });
     test("Список «узел–родитель»: чтение и произвольный порядок записей", [] {
         auto t = Example();
-        Check(BinaryTree<int>::FromParentList(t.ToParentList()) == t);
+        Check(BinaryTree<int, int>::FromParentList(t.ToParentList()) == t);
         auto b =
-            BinaryTree<int>::FromParentList("BT_PAIRS 1 3\n2 0 R 1:3\n0 -1 K 1:1\n1 0 L 1:2\n");
+            BinaryTree<int, int>::FromParentList("BT_PAIRS 2 3\n" + Record(2, 0, 'R', 3, 3) +
+                                                   Record(0, -1, 'K', 1, 1) +
+                                                   Record(1, 0, 'L', 2, 2));
         Check(b.AtPath("R") == 3 && b.Count() == 3);
-        Check(BinaryTree<int>::FromParentList("BT_PAIRS 1 0\n").Empty());
+        Check(BinaryTree<int, int>::FromParentList("BT_PAIRS 2 0\n").Empty());
     });
     test("Список «узел–родитель»: неверные номера, повторы, корни и позиции", [] {
-        for (auto s : {"BT_PAIRS 1 1\n0 0 L 1:1\n", "BT_PAIRS 1 2\n0 -1 K 1:1\n0 0 L 1:2\n",
-                       "BT_PAIRS 1 2\n0 -1 K 1:1\n1 -1 K 1:2\n",
-                       "BT_PAIRS 1 3\n0 -1 K 1:1\n1 0 L 1:2\n2 0 L 1:3\n",
-                       "BT_PAIRS 1 1\n1 -1 K 1:1\n", "BT_PAIRS 1 0\nextra"})
-            Throws<ParseException>([&] { BinaryTree<int>::FromParentList(s); });
+        const std::string cases[] = {
+            "BT_PAIRS 2 1\n" + Record(0, 0, 'L', 1, 10),
+            "BT_PAIRS 2 2\n" + Record(0, -1, 'K', 1, 10) + Record(0, 0, 'L', 2, 20),
+            "BT_PAIRS 2 2\n" + Record(0, -1, 'K', 1, 10) + Record(1, -1, 'K', 2, 20),
+            "BT_PAIRS 2 3\n" + Record(0, -1, 'K', 1, 10) + Record(1, 0, 'L', 2, 20) +
+                Record(2, 0, 'L', 3, 30),
+            "BT_PAIRS 2 1\n" + Record(1, -1, 'K', 1, 10),
+            "BT_PAIRS 2 0\nextra"};
+        for (const auto &text : cases)
+            Throws<ParseException>([&] { BinaryTree<int, int>::FromParentList(text); });
     });
     test("Список «узел–родитель»: несвязность, цикл и обрыв данных", [] {
         Throws<ParseException>([] {
-            BinaryTree<int>::FromParentList("BT_PAIRS 1 3\n0 -1 K 1:1\n1 2 L 1:2\n2 1 R 1:3\n");
+            BinaryTree<int, int>::FromParentList("BT_PAIRS 2 3\n" + Record(0, -1, 'K', 1, 10) +
+                                               Record(1, 2, 'L', 2, 20) + Record(2, 1, 'R', 3, 30));
         });
         Throws<ParseException>(
-            [] { BinaryTree<int>::FromParentList("BT_PAIRS 1 1\n0 -1 K 12:abc\n"); });
+            [] { BinaryTree<int, int>::FromParentList("BT_PAIRS 2 1\n0 -1 K 12:abc\n"); });
     });
     for (int o = 0; o < 6; ++o)
         test(std::string("Прошивка: следующий и предыдущий узлы, обход ") + orderNames[o],
@@ -346,23 +360,26 @@ ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)
                  Check(threaded.Values().GetSize() == 7);
              });
     test("Пустая прошивка и правила работы перечислителя", [] {
-        BinaryTree<int> empty;
+        BinaryTree<int, int> empty;
         Check(empty.Thread().first == -1);
         auto e = Example().GetEnumerator(TraversalOrder::LKR);
         Throws<IndexOutOFBoundsException>([&] { e->Current(); });
         int n = 0;
         while (e->MoveNext()) {
             ++n;
-            Check(e->Current() == 2 * n);
+            Check(e->Current().key == 2 * n && e->Current().value == 2 * n);
         }
         Check(n == 7 && !e->MoveNext());
         Throws<IndexOutOFBoundsException>([&] { e->Current(); });
         e->Reset();
-        Check(e->MoveNext() && e->Current() == 2);
+        Check(e->MoveNext() && e->Current().key == 2);
     });
     test("Полиморфная работа через интерфейс коллекции", [] {
-        UnqPtr<ICollection<int>> c = make_unq<BinaryTree<int>>();
-        c->Add(9);
+        UnqPtr<ICollection<int, int>> c = make_unq<BinaryTree<int, int>>();
+        c->Add(9, 90);
+        Check(c->Get(9) == 90);
+        c->SetValue(9, 900);
+        Check(c->Get(9) == 900);
         Check(c->Contains(9) && c->Count() == 1);
         Check(c->Remove(9));
         c->Clear();
@@ -373,7 +390,7 @@ ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)
         Throws<ParseException>([] { ValueCodec<double>::Decode("nan"); });
         Throws<ParseException>([] { ValueCodec<double>::Decode("1.2garbage"); });
     });
-    test("Комплексные числа и лексикографическое сравнение", [] {
+    test("Хранение комплексных значений при целочисленных ключах", [] {
         TypeRoundtrip<std::complex<double>>({-2, 5}, {1, -4});
         Throws<ParseException>([] { ValueCodec<std::complex<double>>::Decode("1"); });
     });
@@ -414,14 +431,14 @@ ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)
         Check(shared.UseCount() == 1);
     });
     test("Случайные операции дерева поиска: сверка с частотами", [] {
-        BinaryTree<int> t(true);
+        BinaryTree<int, int> t(true);
         DynamicArray<int> frequencies(101, 0);
         std::mt19937 rng(12345);
         int total = 0;
         for (int i = 0; i < 5000; ++i) {
             int v = static_cast<int>(rng() % 101);
             if (rng() % 2) {
-                t.Insert(v);
+                t.Insert(v, v);
                 ++frequencies[v];
                 ++total;
             } else {
@@ -443,10 +460,10 @@ ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)
         const int n = 20000;
         std::string s;
         for (int i = 0; i < n; ++i)
-            s += "{1:1}(#)[";
+            s += "{10:KV1 1:11:1}(#)[";
         s += "#";
         s.append(n, ']');
-        auto t = BinaryTree<int>::FromString(s);
+        auto t = BinaryTree<int, int>::FromString(s);
         Check(t.Count() == n && t.Height() == n);
         auto clone = t;
         Check(clone == t && clone.Values().GetSize() == n);
@@ -457,9 +474,9 @@ ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)
     test("Освобождение всех объектов после копирования, преобразования и очистки", [] {
         Check(TrackedValue::alive == 0);
         {
-            BinaryTree<TrackedValue> tree;
+            BinaryTree<int, TrackedValue> tree;
             for (int i = 0; i < 100; ++i)
-                tree.Insert(TrackedValue(i));
+                tree.Insert(i, TrackedValue(i));
             auto copy = tree;
             auto mapped = tree.Map([](const TrackedValue &v) { return TrackedValue(v.value + 1); });
             tree.Clear();
@@ -477,13 +494,195 @@ ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)
         Check(TrackedValue::alive == 0, "Обнаружена утечка хранимых объектов");
     });
     test("Полное дерево из 100 000 узлов", [] {
-        DynamicArray<int> values(100000);
+        DynamicArray<KeyValue<int, int>> values(100000);
         for (int i = 0; i < values.GetSize(); ++i)
-            values[i] = i;
-        auto t = BinaryTree<int>::FromLevelOrder(values);
+            values[i] = {i, i};
+        auto t = BinaryTree<int, int>::FromLevelOrder(values);
         Check(t.Count() == 100000 && t.Height() == 17);
         Check(t.Reduce(0LL, [](long long a, int b) { return a + b; }) == 4999950000LL);
         Check(t.Map([](int x) { return x + 1; }).Count() == 100000);
+    });
+    test("Упорядочивание по ключам при противоположном порядке значений", [] {
+        BinaryTree<int, std::string> tree(true);
+        tree.Insert(20, "а");
+        tree.Insert(10, "я");
+        tree.Insert(30, "б");
+        Check(tree.NodeAt("L").key == 10 && tree.AtPath("L") == "я");
+        Check(tree.NodeAt("R").key == 30 && tree.Get(20) == "а");
+        Check(tree.ValidateSearch() && tree.FindPath(10) == "L");
+        Check(!tree.Contains(99));
+        Throws<PathException>([&] { tree.Get(99); });
+    });
+    test("Изменение значения не меняет ключи, форму и режим дерева", [] {
+        auto tree = Example(true);
+        const auto keys = tree.Keys();
+        const auto path = tree.FindPath(4);
+        tree.SetValue(4, -999);
+        Same(keys, tree.Keys());
+        Check(tree.Get(4) == -999 && tree.FindPath(4) == path && tree.ValidateSearch());
+        Check(!tree.Contains(-999));
+        Throws<PathException>([&] { tree.SetValue(100, 1); });
+        Check(tree.Count() == 7);
+    });
+    test("Разные ключи с одинаковыми данными и повторы ключей", [] {
+        for (bool search : {false, true}) {
+            BinaryTree<int, std::string> tree(search);
+            tree.Insert(5, "одинаково");
+            tree.Insert(2, "одинаково");
+            tree.Insert(5, "другие данные");
+            Check(tree.Get(2) == "одинаково" && tree.Count() == 3);
+            Check(tree.Erase(5) && tree.Contains(5) && tree.Count() == 2);
+            Check(tree.Get(5) == "другие данные");
+            Check(tree.Erase(5) && !tree.Contains(5) && tree.Get(2) == "одинаково");
+        }
+        BinaryTree<int, std::string> tree;
+        tree.InsertAt("", 0, "корень");
+        tree.InsertAt("L", 1, "ветка");
+        tree.InsertAt("R", 5, "правый");
+        tree.InsertAt("LL", 5, "левый глубокий");
+        Check(tree.Get(5) == "левый глубокий" && tree.FindPath(5) == "LL");
+        Check(tree.Erase(5) && tree.Get(5) == "правый");
+    });
+    test("Удаление узла переносит ключ и данные преемника вместе", [] {
+        BinaryTree<int, std::string> tree(true);
+        for (int key : {20, 10, 40, 30, 50, 25, 35})
+            tree.Insert(key, "данные " + std::to_string(key));
+        Check(tree.Erase(20) && tree.Root()->key == 25 && tree.ValidateSearch());
+        for (int key : {10, 40, 30, 50, 25, 35})
+            Check(tree.Get(key) == "данные " + std::to_string(key));
+        BinaryTree<int, std::string> ordinary;
+        ordinary.Insert(1, "корень");
+        ordinary.Insert(2, "левый");
+        ordinary.Insert(3, "правый");
+        Check(ordinary.Erase(1) && ordinary.Root()->key == 3 && ordinary.Get(3) == "правый");
+        Check(ordinary.Get(2) == "левый" && !ordinary.Contains(1));
+    });
+    test("Балансировка, копирование и слияние сохраняют пары", [] {
+        BinaryTree<int, int> tree(true);
+        for (int i = 0; i < 80; ++i)
+            tree.Insert(i, 1000 - i);
+        const auto pairs = tree.Entries(TraversalOrder::LKR);
+        tree.Balance();
+        Same(pairs, tree.Entries(TraversalOrder::LKR));
+        auto copy = tree;
+        copy.SetValue(20, 1);
+        Check(tree.Get(20) == 980 && copy.Get(20) == 1);
+        auto merged = tree.Merge(tree);
+        Check(merged.Count() == 160 && merged.ValidateSearch());
+        for (int i = 0; i < 80; ++i)
+            Check(merged.Get(i) == 1000 - i);
+    });
+    test("Преобразование меняет только данные и сохраняет тип ключа", [] {
+        BinaryTree<std::string, int> tree(true);
+        tree.Insert("Б", 9);
+        tree.Insert("А", 200);
+        tree.Insert("В", -1);
+        auto mapped = tree.Map([](int value) { return std::to_string(-value); });
+        Same(mapped.Keys(), tree.Keys());
+        Check(mapped.IsSearchTree() && mapped.ValidateSearch());
+        Check(mapped.Get("А") == "-200" && tree.Get("А") == 200);
+        Check(BinaryTree<std::string, std::string>::FromString(mapped.ToString(),
+                                                               "{K}(L)[R]", true) == mapped);
+    });
+    test("Пользовательский компаратор сравнивает только ключи", [] {
+        struct Compare {
+            bool descending = true;
+            bool operator()(int a, int b) const { return descending ? a > b : a < b; }
+        };
+        BinaryTree<int, Student, Compare> tree(true, Compare{true});
+        tree.Insert(1, {999, "Первый", "2005", "Б1"});
+        tree.Insert(3, {1, "Третий", "2005", "Б1"});
+        tree.Insert(2, {10, "Второй", "2005", "Б1"});
+        Check(tree.NodeAt("L").key == 3 && tree.ValidateSearch());
+        auto mapped = tree.Map([](const Student &s) { return s.name; });
+        Check(mapped.ValidateSearch() && mapped.Get(3) == "Третий");
+        auto filtered = tree.Where([](int key, const Student &) { return key >= 2; });
+        Check(filtered.ValidateSearch() && filtered.Count() == 2);
+        mapped.Balance();
+        Check(mapped.Keys(TraversalOrder::LKR).At(0) == 3);
+        BinaryTree<int, Student, Compare> ascending(true, Compare{false});
+        ascending.Insert(2, {20, "Данные", "2000", "Б1"});
+        ascending.Insert(1, {100, "Другие", "2000", "Б1"});
+        Check(BinaryTree<int, Student, Compare>::FromString(ascending.ToString(), "{K}(L)[R]",
+                                                            true, Compare{false}) == ascending);
+        Check(BinaryTree<int, Student, Compare>::FromParentList(ascending.ToParentList(), true,
+                                                                Compare{false}) == ascending);
+    });
+    test("Равенство ключей определяется компаратором при поиске", [] {
+        struct DecadeLess {
+            bool operator()(int a, int b) const { return a / 10 < b / 10; }
+        };
+        BinaryTree<int, std::string, DecadeLess> tree(true);
+        tree.Insert(21, "данные");
+        Check(tree.Contains(29) && tree.Get(25) == "данные");
+        tree.SetValue(20, "новые");
+        Check(tree.Root()->key == 21 && tree.Get(28) == "новые");
+        Check(tree.Erase(27) && tree.Empty());
+    });
+    test("Фильтр получает ключ и данные, свёртка получает значения", [] {
+        BinaryTree<int, int> tree(true);
+        tree.Insert(1, 100);
+        tree.Insert(2, -1000);
+        tree.Insert(3, 7);
+        auto filtered = tree.Where([](int key, int value) { return key >= 2 && value < 0; });
+        Check(filtered.Count() == 1 && filtered.Get(2) == -1000);
+        Check(tree.Reduce(0, [](int sum, int value) { return sum + value; }) == -893);
+        Check(tree.Values(TraversalOrder::LKR).At(0) == 100);
+    });
+    test("Снимки пар перечислителя и прошивки независимы от дерева", [] {
+        BinaryTree<int, std::string> tree;
+        tree.Insert(7, "семь");
+        tree.Insert(1, "один");
+        auto enumerator = tree.GetEnumerator();
+        auto threaded = tree.Thread();
+        const auto entries = tree.Entries(TraversalOrder::LKR);
+        tree.SetValue(7, "изменено");
+        tree.Clear();
+        Check(enumerator->MoveNext() && enumerator->Current().key == 7 &&
+              enumerator->Current().value == "семь");
+        Same(threaded.Entries(), entries);
+    });
+    test("Вхождение поддерева учитывает ключи, данные и форму", [] {
+        auto tree = Example();
+        auto subtree = tree.Subtree(4);
+        Check(tree.ContainsSubtree(subtree));
+        subtree.SetValue(4, 400);
+        Check(!tree.ContainsSubtree(subtree));
+        BinaryTree<int, int> different;
+        different.Insert(400, 4);
+        different.Insert(200, 2);
+        different.Insert(600, 6);
+        Check(!tree.ContainsSubtree(different));
+    });
+    test("Строковые ключи и данные с разделителями, нулём и Юникодом", [] {
+        BinaryTree<std::string, std::string> tree(true);
+        const std::string key("Ключ | :\n\0[]", 17);
+        const std::string value("Данные | \0#{}\n", 20);
+        tree.Insert(key, value);
+        tree.Insert("", "");
+        for (int o = 0; o < 6; ++o) {
+            const auto order = static_cast<TraversalOrder>(o);
+            Check(BinaryTree<std::string, std::string>::FromString(tree.ToString(order), order,
+                                                                  true) == tree);
+        }
+        Check(BinaryTree<std::string, std::string>::FromParentList(tree.ToParentList(), true) == tree);
+        Check(tree.Get(key) == value);
+    });
+    test("Повторяющиеся ключи сохраняются в обоих текстовых форматах", [] {
+        BinaryTree<int, std::string> tree(true);
+        tree.Insert(5, "первый");
+        tree.Insert(5, "второй");
+        tree.Insert(5, "третий");
+        tree.Balance();
+        Check(BinaryTree<int, std::string>::FromString(tree.ToString(), "{K}(L)[R]", true) == tree);
+        Check(BinaryTree<int, std::string>::FromParentList(tree.ToParentList(), true) == tree);
+    });
+    test("Отклонение старой записи и повреждённых полей пары", [] {
+        for (const auto &text : {"1:5", "KV1 ", "KV1 1:x1:2", "KV1 1:11:x", "KV1 9:11:2",
+                                 "KV1 1:11:2extra", "KV1 999999999999999999999:1"})
+            Throws<ParseException>([&] { ValueCodec<KeyValue<int, int>>::Decode(text); });
+        Throws<ParseException>([] { BinaryTree<int, int>::FromString("{1:5}(#)[#]"); });
+        Throws<ParseException>([] { BinaryTree<int, int>::FromParentList("BT_PAIRS 1 0\n"); });
     });
     return results;
 }

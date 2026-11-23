@@ -86,24 +86,33 @@ void MainWindow::ResetType() {
     const char *hints[] = {"Целое число: 42 или -7",
                            "Вещественное: 3.14 (точка)",
                            "Комплексное: 3.5 -2 (real imag)",
-                           "Строка: одна строка = один элемент",
+                           "Строка: текст после разделителя |",
                            "Имена функций: square, negate, increment, sin",
                            "Студент: 1 \"Иван Иванов\" \"2005-01-01\" \"Б23\"",
                            "Преподаватель: 1 \"Олег Орлов\" \"1980-01-01\" \"Алгебра\""};
-    typeHint_->setText(QString::fromUtf8(hints[type_->currentIndex()]));
+    typeHint_->setText("Ключ — целое число. Строка ввода: ключ | значение.\n" +
+                       QString::fromUtf8(hints[type_->currentIndex()]));
+    const bool isFunction = type_->currentIndex() == 4;
+    const bool hasMapParameter = type_->currentIndex() == 3 || isFunction;
+    mapParameter_->setVisible(hasMapParameter);
+    mapParameterLabel_->setVisible(hasMapParameter);
+    functionX_->setVisible(isFunction);
+    functionXLabel_->setVisible(isFunction);
     std::visit(
         [&](auto &tree) {
             using T = std::decay_t<decltype(tree.Root()->value)>;
-            DynamicArray<T> values(7);
+            DynamicArray<KeyValue<int, T>> values(7);
             const int example[] = {8, 4, 12, 2, 6, 10, 14};
             for (int i = 0; i < 7; ++i)
-                values[i] = ExampleValue<T>(example[i]);
-            input_->setPlainText(ValuesText(values));
-            value_->setText(Q(ValueCodec<T>::Encode(values.At(0))));
-            parameter_->setText(Q(ValueCodec<T>::Encode(values.At(0))));
-            secondaryInput_->setPlainText(Q(ValueCodec<T>::Encode(values.At(1))) + "\n" +
-                                          Q(ValueCodec<T>::Encode(values.At(3))) + "\n" +
-                                          Q(ValueCodec<T>::Encode(values.At(4))));
+                values[i] = {example[i], ExampleValue<T>(example[i] * 10)};
+            input_->setPlainText(EntriesText(values));
+            key_->setText("8");
+            value_->setText(Q(ValueCodec<T>::Encode(values.At(0).value)));
+            parameter_->setText("8");
+            mapParameter_->setText(type_->currentIndex() == 4 ? "square" : "!");
+            secondaryInput_->setPlainText(EntryText(values.At(1)) + "\n" +
+                                          EntryText(values.At(3)) + "\n" +
+                                          EntryText(values.At(4)));
         },
         tree_);
     serialized_->clear();
@@ -115,15 +124,15 @@ void MainWindow::ChangeMode() {
     std::visit(
         [&](auto &tree) {
             using T = std::decay_t<decltype(tree.Root()->value)>;
-            auto values = tree.LevelValues();
-            tree = BinaryTree<T>::FromLevelOrder(values, mode_->currentIndex() == 1);
+            auto values = tree.LevelEntries();
+            tree = BinaryTree<int, T>::FromLevelOrder(values, mode_->currentIndex() == 1);
         },
         tree_);
     std::visit(
         [&](auto &tree) {
             using T = std::decay_t<decltype(tree.Root()->value)>;
-            auto values = tree.LevelValues();
-            tree = BinaryTree<T>::FromLevelOrder(values, mode_->currentIndex() == 1);
+            auto values = tree.LevelEntries();
+            tree = BinaryTree<int, T>::FromLevelOrder(values, mode_->currentIndex() == 1);
         },
         secondary_);
     Refresh();
@@ -133,8 +142,8 @@ void MainWindow::LoadValues(bool secondary) {
         [&](auto &tree) {
             using T = std::decay_t<decltype(tree.Root()->value)>;
             const auto values =
-                ParseLines<T>((secondary ? secondaryInput_ : input_)->toPlainText());
-            auto built = BinaryTree<T>::FromLevelOrder(values, mode_->currentIndex() == 1);
+                ParseEntries<T>((secondary ? secondaryInput_ : input_)->toPlainText());
+            auto built = BinaryTree<int, T>::FromLevelOrder(values, mode_->currentIndex() == 1);
             tree = std::move(built);
         },
         secondary ? secondary_ : tree_);
@@ -149,17 +158,17 @@ void MainWindow::Generate() {
     std::visit(
         [&](auto &tree) {
             using T = std::decay_t<decltype(tree.Root()->value)>;
-            DynamicArray<T> values(generateCount_->value());
+            DynamicArray<KeyValue<int, T>> values(generateCount_->value());
             for (int i = 0; i < values.GetSize(); ++i)
-                values[i] = ExampleValue<T>(dist(rng));
-            tree = BinaryTree<T>::FromLevelOrder(values, mode_->currentIndex() == 1);
-            input_->setPlainText(ValuesText(values, 10000));
+                values[i] = {dist(rng), ExampleValue<T>(i + 1)};
+            tree = BinaryTree<int, T>::FromLevelOrder(values, mode_->currentIndex() == 1);
+            input_->setPlainText(EntriesText(values, 10000));
         },
         tree_);
     Refresh();
     output_->setPlainText("Сгенерировано узлов: " + QString::number(generateCount_->value()) +
-                          ". Для строк, функций и персон диапазон задаёт номера образцов; "
-                          "вещественные: i + 0.25; комплексные: (i, i % 5 − 2).");
+                          ". Диапазон задаёт ключи; значения создаются по номеру элемента. "
+                          "Повторяющиеся ключи допустимы.");
 }
 
 void MainWindow::Apply() {
@@ -168,37 +177,44 @@ void MainWindow::Apply() {
     std::visit(
         [&](auto &tree) {
             using T = std::decay_t<decltype(tree.Root()->value)>;
-            const auto &other = std::get<BinaryTree<T>>(secondary_);
+            const auto &other = std::get<BinaryTree<int, T>>(secondary_);
             auto decode = [&] { return ValueCodec<T>::Decode(S(value_->text())); };
+            auto key = [&] { return ValueCodec<int>::Decode(S(key_->text())); };
             switch (op) {
             case 0:
-                tree.Insert(decode());
+                tree.Insert(key(), decode());
                 break;
             case 1:
                 if (mode_->currentIndex() != 0)
                     throw OperationException(
                         "Вставка по пути доступна только в обычном бинарном дереве");
-                tree.InsertAt(S(path_->text()), decode());
+                tree.InsertAt(S(path_->text()), key(), decode());
                 break;
             case 2:
-                message = tree.Erase(decode()) ? "Удалён один элемент." : "Элемент не найден.";
+                message = tree.Erase(key()) ? "Удалён один узел с этим ключом." : "Ключ не найден.";
                 break;
             case 3:
                 message = "Удалено узлов: " + QString::number(tree.RemoveSubtree(S(path_->text())));
                 break;
             case 4:
-                message = tree.Contains(decode()) ? "Найдено. Путь: /" + Q(tree.FindPath(decode()))
-                                                  : "Элемент не найден.";
+                message = tree.Contains(key())
+                              ? "Найдено. Путь: /" + Q(tree.FindPath(key())) +
+                                    "\nЗначение: " + Q(ValueCodec<T>::Encode(tree.Get(key())))
+                              : "Ключ не найден.";
                 break;
-            case 5:
-                message = "Значение: " + Q(ValueCodec<T>::Encode(tree.AtPath(S(path_->text()))));
+            case 5: {
+                const auto &node = tree.NodeAt(S(path_->text()));
+                message = "Значение: " + Q(ValueCodec<T>::Encode(node.value));
                 break;
-            case 6:
-                message = "Значение: " + Q(ValueCodec<T>::Encode(tree.AtRelativePath(
-                                             S(base_->text()), S(path_->text()))));
+            }
+            case 6: {
+                tree.NodeAt(S(base_->text()));
+                const auto &node = tree.NodeAt(tree.ResolvePath(S(base_->text()), S(path_->text())));
+                message = "Значение: " + Q(ValueCodec<T>::Encode(node.value));
                 break;
+            }
             case 7:
-                tree = tree.Subtree(decode());
+                tree = tree.Subtree(key());
                 break;
             case 8:
                 tree = tree.SubtreeAt(S(path_->text()));
@@ -212,16 +228,15 @@ void MainWindow::Apply() {
                 break;
             case 11:
                 tree = tree.Map([&](const T &v) {
-                    return TransformValue(v, map_->currentIndex(), S(parameter_->text()));
+                    return TransformValue(v, map_->currentIndex(), S(mapParameter_->text()));
                 });
                 break;
             case 12: {
-                const T p = ValueCodec<T>::Decode(S(parameter_->text()));
-                ValueLess<T> less;
-                tree = tree.Where([&](const T &v) {
-                    return predicate_->currentIndex() == 0   ? !less(v, p)
-                           : predicate_->currentIndex() == 1 ? !less(p, v)
-                                                             : v == p;
+                const int p = ValueCodec<int>::Decode(S(parameter_->text()));
+                tree = tree.Where([&](int k, const T &) {
+                    return predicate_->currentIndex() == 0   ? k >= p
+                           : predicate_->currentIndex() == 1 ? k <= p
+                                                             : k == p;
                 });
                 break;
             }
@@ -255,16 +270,20 @@ void MainWindow::Apply() {
                 message = "TreeEnumerator, обход " + order_->currentText() + ":\n";
                 int i = 0;
                 while (enumerator->MoveNext() && i++ < 200)
-                    message += Q(ValueCodec<T>::Encode(enumerator->Current())) + "\n";
+                    message += Q(ValueCodec<T>::Encode(enumerator->Current().value)) + "\n";
                 break;
             }
             case 17:
                 tree.Clear();
                 break;
+            case 18:
+                tree.SetValue(key(), decode());
+                message = "Значение изменено. Ключ сохранён.";
+                break;
             }
             if (op == 7 || op == 8 || op == 10 || op == 11 || op == 12) {
                 if (mode_->currentIndex() == 1 && !tree.IsSearchTree())
-                    tree = BinaryTree<T>::FromLevelOrder(tree.LevelValues(), true);
+                    tree = BinaryTree<int, T>::FromLevelOrder(tree.LevelEntries(), true);
             }
         },
         tree_);
@@ -277,7 +296,7 @@ void MainWindow::Refresh() {
     std::visit(
         [&](const auto &tree) {
             using T = std::decay_t<decltype(tree.Root()->value)>;
-            const int secondaryCount = std::get<BinaryTree<T>>(secondary_).Count();
+            const int secondaryCount = std::get<BinaryTree<int, T>>(secondary_).Count();
             stats_->setText(QString("A: %1 узлов • высота %2    |    B: %3 узлов    |    %4")
                                 .arg(tree.Count())
                                 .arg(tree.Height())
@@ -288,7 +307,7 @@ void MainWindow::Refresh() {
                 return;
             }
             struct Draw {
-                const Node<T> *node = nullptr;
+                const Node<int, T> *node = nullptr;
                 QString path;
                 double x = 0;
                 double offset = 0;
@@ -342,10 +361,10 @@ void MainWindow::Deserialize(bool secondary) {
             using T = std::decay_t<decltype(tree.Root()->value)>;
             const auto text = S(serialized_->toPlainText());
             auto parsed = storage_->currentIndex() == 2
-                              ? BinaryTree<T>::FromParentList(text, mode_->currentIndex() == 1)
+                              ? BinaryTree<int, T>::FromParentList(text, mode_->currentIndex() == 1)
                           : storage_->currentIndex() == 1
-                              ? BinaryTree<T>::FromString(text, Order(), mode_->currentIndex() == 1)
-                              : BinaryTree<T>::FromString(text, S(format_->text()),
+                              ? BinaryTree<int, T>::FromString(text, Order(), mode_->currentIndex() == 1)
+                              : BinaryTree<int, T>::FromString(text, S(format_->text()),
                                                           mode_->currentIndex() == 1);
             tree = std::move(parsed);
         },

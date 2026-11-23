@@ -20,13 +20,14 @@ class MainWindow : public QMainWindow {
     Q_OBJECT
     TreeVariant tree_, secondary_;
     QComboBox *type_, *mode_, *order_, *action_, *map_, *predicate_, *storage_;
-    QLineEdit *value_, *path_, *base_, *parameter_, *format_, *sizes_;
+    QLineEdit *key_, *value_, *path_, *base_, *parameter_, *mapParameter_, *format_, *sizes_;
     QPlainTextEdit *input_, *secondaryInput_, *output_, *serialized_;
     QSpinBox *generateCount_, *minimum_, *maximum_, *seed_;
     QDoubleSpinBox *functionX_;
     QGraphicsView *view_;
     QGraphicsScene *scene_;
     QLabel *stats_, *typeHint_, *testSummary_, *benchSummary_;
+    QLabel *mapParameterLabel_, *functionXLabel_;
     QPushButton *runTests_, *runBenchmark_, *cancelButton_;
     QTableWidget *testTable_, *benchTable_;
     BenchmarkChart *chart_;

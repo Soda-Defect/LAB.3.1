@@ -18,13 +18,13 @@ RunBenchmark(const DynamicArray<int> &sizes,
         const int n = sizes.At(j);
         if (n < 1 || n > 100000000)
             throw SizeException("Размеры для замеров должны быть от 1 до 100 000 000");
-        DynamicArray<int> input(n);
+        DynamicArray<KeyValue<int, int>> input(n);
         for (int i = 0; i < n; ++i) {
             if (i % 65536 == 0 && cancel && cancel->load())
                 return rows;
-            input[i] = i;
+            input[i] = {i, n - 1 - i};
         }
-        BinaryTree<int> tree;
+        BinaryTree<int, int> tree;
         BenchmarkRow row;
         row.count = n;
         auto time = [](auto action) {
@@ -34,7 +34,7 @@ RunBenchmark(const DynamicArray<int> &sizes,
                                                              start)
                 .count();
         };
-        row.build = time([&] { tree = BinaryTree<int>::FromLevelOrder(input); });
+        row.build = time([&] { tree = BinaryTree<int, int>::FromLevelOrder(input); });
         if (cancel && cancel->load())
             break;
         row.find = time([&] {
@@ -58,7 +58,7 @@ RunBenchmark(const DynamicArray<int> &sizes,
         if (cancel && cancel->load())
             break;
         row.where = time([&] {
-            auto filtered = tree.Where([](int x) { return x % 2 == 0; });
+            auto filtered = tree.Where([](int key, int) { return key % 2 == 0; });
             if (filtered.Count() != (n + 1) / 2)
                 throw OperationException("Получен неверный результат фильтрации");
         });

@@ -3,9 +3,9 @@
 #include <random>
 #include "BinaryTree.h"
 using TreeVariant =
-    std::variant<BinaryTree<int>, BinaryTree<double>, BinaryTree<std::complex<double>>,
-                 BinaryTree<std::string>, BinaryTree<FunctionValue>, BinaryTree<Student>,
-                 BinaryTree<Teacher>>;
+    std::variant<BinaryTree<int, int>, BinaryTree<int, double>, BinaryTree<int, std::complex<double>>,
+                 BinaryTree<int, std::string>, BinaryTree<int, FunctionValue>, BinaryTree<int, Student>,
+                 BinaryTree<int, Teacher>>;
 
 template <class T> T ExampleValue(int i) {
     if constexpr (std::is_same_v<T, int>)
@@ -56,7 +56,7 @@ template <class T> T TransformValue(const T &value, int operation, const std::st
     }
 }
 template <class T>
-std::string ReduceDescription(const BinaryTree<T> &tree, TraversalOrder order, double x) {
+std::string ReduceDescription(const BinaryTree<int, T> &tree, TraversalOrder order, double x) {
     if constexpr (std::is_same_v<T, int>)
         return std::to_string(tree.Reduce(0LL, [](long long a, int b) { return a + b; }, order));
     else if constexpr (std::is_same_v<T, double>) {

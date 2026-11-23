@@ -4,6 +4,8 @@
 #include <functional>
 #include <limits>
 #include <string>
+#include <type_traits>
+#include <utility>
 #include "ArrayBuffer.h"
 #include "DomainTypes.h"
 #include "TreeInterfaces.h"
@@ -13,25 +15,32 @@
 #include "TreeFormat.h"
 #include "ThreadedTree.h"
 
-template <class T, class Compare = ValueLess<T>> class BinaryTree : public ICollection<T> {
-    template <class, class> friend class BinaryTree;
-    UnqPtr<Node<T>> root_;
+template <class K, class T, class Compare = ValueLess<K>>
+class BinaryTree : public ICollection<K, T> {
+  public:
+    using KeyType = K;
+    using ValueType = T;
+    using Entry = KeyValue<K, T>;
+
+  private:
+    template <class, class, class> friend class BinaryTree;
+    UnqPtr<Node<K, T>> root_;
     int count_ = 0;
     bool search_ = false;
     Compare less_{};
 
     struct VisitFrame {
-        const Node<T> *node = nullptr;
+        const Node<K, T> *node = nullptr;
         int stage = 0;
     };
-    bool EqualValue(const T &a, const T &b) const {
-        return a == b;
+    bool EqualKey(const K &a, const K &b) const {
+        return !less_(a, b) && !less_(b, a);
     }
     void CheckGrowth() const {
         if (count_ == std::numeric_limits<int>::max())
             throw SizeException("Слишком много узлов дерева");
     }
-    UnqPtr<Node<T>> &Slot(const std::string &path) {
+    UnqPtr<Node<K, T>> &Slot(const std::string &path) {
         auto *slot = &root_;
         for (char c : path) {
             if (!*slot)
@@ -40,10 +49,10 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
         }
         return *slot;
     }
-    static int NodeCount(const Node<T> *root) {
+    static int NodeCount(const Node<K, T> *root) {
         if (!root)
             return 0;
-        ArrayBuffer<const Node<T> *> stack;
+        ArrayBuffer<const Node<K, T> *> stack;
         stack.Push(root);
         int count = 0;
         while (!stack.Empty()) {
@@ -57,23 +66,23 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
         return count;
     }
 
-    static void Destroy(UnqPtr<Node<T>> &root) noexcept {
+    static void Destroy(UnqPtr<Node<K, T>> &root) noexcept {
         while (root) {
             if (root->left) {
-                UnqPtr<Node<T>> left = std::move(root->left);
+                UnqPtr<Node<K, T>> left = std::move(root->left);
                 root->left = std::move(left->right);
                 left->right = std::move(root);
                 root = std::move(left);
             } else {
-                UnqPtr<Node<T>> old = std::move(root);
+                UnqPtr<Node<K, T>> old = std::move(root);
                 root = std::move(old->right);
             }
         }
     }
-    static bool SameNodes(const Node<T> *a, const Node<T> *b) {
+    static bool SameNodes(const Node<K, T> *a, const Node<K, T> *b) {
         struct Pair {
-            const Node<T> *a = nullptr;
-            const Node<T> *b = nullptr;
+            const Node<K, T> *a = nullptr;
+            const Node<K, T> *b = nullptr;
         };
         ArrayBuffer<Pair> stack;
         stack.Push({a, b});
@@ -84,18 +93,18 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
                     return false;
                 continue;
             }
-            if (!(p.a->value == p.b->value))
+            if (!(p.a->key == p.b->key) || !(p.a->value == p.b->value))
                 return false;
             stack.Push({p.a->left.Get(), p.b->left.Get()});
             stack.Push({p.a->right.Get(), p.b->right.Get()});
         }
         return true;
     }
-    static UnqPtr<Node<T>> BuildBalancedNodes(const DynamicArray<T> &values, int begin, int end) {
+    static UnqPtr<Node<K, T>> BuildBalancedNodes(const DynamicArray<Entry> &values, int begin, int end) {
         if (begin == end)
             return {};
         const int mid = begin + (end - begin) / 2;
-        auto node = make_unq<Node<T>>(values.At(mid));
+        auto node = make_unq<Node<K, T>>(values.At(mid).key, values.At(mid).value);
         node->left = BuildBalancedNodes(values, begin, mid);
         node->right = BuildBalancedNodes(values, mid + 1, end);
         return node;
@@ -129,15 +138,15 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
     BinaryTree(const BinaryTree &other) : search_(other.search_), less_(other.less_) {
         BinaryTree temporary(other.search_, other.less_);
         struct Work {
-            const Node<T> *source = nullptr;
-            UnqPtr<Node<T>> *target = nullptr;
+            const Node<K, T> *source = nullptr;
+            UnqPtr<Node<K, T>> *target = nullptr;
         };
         ArrayBuffer<Work> stack;
         if (other.root_)
             stack.Push({other.root_.Get(), &temporary.root_});
         while (!stack.Empty()) {
             auto w = stack.Pop();
-            *w.target = make_unq<Node<T>>(w.source->value);
+            *w.target = make_unq<Node<K, T>>(w.source->key, w.source->value);
             ++temporary.count_;
             if (w.source->left)
                 stack.Push({w.source->left.Get(), &(*w.target)->left});
@@ -173,7 +182,7 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
     bool IsSearchTree() const noexcept {
         return search_;
     }
-    const Node<T> *Root() const noexcept {
+    const Node<K, T> *Root() const noexcept {
         return root_.Get();
     }
     void Clear() noexcept override {
@@ -208,9 +217,9 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
         }
         return path;
     }
-    const Node<T> &NodeAt(const std::string &path) const {
+    const Node<K, T> &NodeAt(const std::string &path) const {
         const auto canonical = ResolvePath("", path);
-        const Node<T> *n = root_.Get();
+        const Node<K, T> *n = root_.Get();
         for (char c : canonical) {
             if (!n)
                 throw PathException("Узел не существует");
@@ -227,7 +236,7 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
         NodeAt(base);
         return AtPath(ResolvePath(ResolvePath("", base), relative));
     }
-    void InsertAt(const std::string &path, const T &value) {
+    void InsertAt(const std::string &path, const K &key, const T &value) {
         if (search_)
             throw OperationException("В дереве поиска используйте упорядоченную вставку");
         const auto canonical = ResolvePath("", path);
@@ -235,32 +244,35 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
         if (slot)
             throw PathException("Указанная позиция занята");
         CheckGrowth();
-        slot = make_unq<Node<T>>(value);
+        slot = make_unq<Node<K, T>>(key, value);
         ++count_;
     }
-    void Add(const T &value) override {
-        Insert(value);
+    void Add(const K &key, const T &value) override {
+        Insert(key, value);
     }
-    void Insert(const T &value) {
+    void Insert(const Entry &entry) {
+        Insert(entry.key, entry.value);
+    }
+    void Insert(const K &key, const T &value) {
         CheckGrowth();
         if (search_) {
             auto *slot = &root_;
             while (*slot)
-                slot = less_(value, (*slot)->value) ? &(*slot)->left : &(*slot)->right;
-            *slot = make_unq<Node<T>>(value);
+                slot = less_(key, (*slot)->key) ? &(*slot)->left : &(*slot)->right;
+            *slot = make_unq<Node<K, T>>(key, value);
         } else if (!root_)
-            root_ = make_unq<Node<T>>(value);
+            root_ = make_unq<Node<K, T>>(key, value);
         else {
-            ArrayBuffer<Node<T> *> queue;
+            ArrayBuffer<Node<K, T> *> queue;
             queue.Push(root_.Get());
             for (int i = 0; i < queue.Size(); ++i) {
                 auto *n = queue[i];
                 if (!n->left) {
-                    n->left = make_unq<Node<T>>(value);
+                    n->left = make_unq<Node<K, T>>(key, value);
                     break;
                 }
                 if (!n->right) {
-                    n->right = make_unq<Node<T>>(value);
+                    n->right = make_unq<Node<K, T>>(key, value);
                     break;
                 }
                 queue.Push(n->left.Get());
@@ -269,8 +281,8 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
         }
         ++count_;
     }
-    DynamicArray<const Node<T> *> Nodes(TraversalOrder order = TraversalOrder::KLR) const {
-        DynamicArray<const Node<T> *> result(count_);
+    DynamicArray<const Node<K, T> *> Nodes(TraversalOrder order = TraversalOrder::KLR) const {
+        DynamicArray<const Node<K, T> *> result(count_);
         if (!root_)
             return result;
         const std::string tokens = OrderTokens(order);
@@ -300,16 +312,30 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
             result[i] = nodes.At(i)->value;
         return result;
     }
-    DynamicArray<T> LevelValues() const {
-        DynamicArray<T> result(count_);
+    DynamicArray<Entry> Entries(TraversalOrder order = TraversalOrder::KLR) const {
+        const auto nodes = Nodes(order);
+        DynamicArray<Entry> result(count_);
+        for (int i = 0; i < count_; ++i)
+            result[i] = {nodes.At(i)->key, nodes.At(i)->value};
+        return result;
+    }
+    DynamicArray<K> Keys(TraversalOrder order = TraversalOrder::KLR) const {
+        const auto nodes = Nodes(order);
+        DynamicArray<K> result(count_);
+        for (int i = 0; i < count_; ++i)
+            result[i] = nodes.At(i)->key;
+        return result;
+    }
+    DynamicArray<Entry> LevelEntries() const {
+        DynamicArray<Entry> result(count_);
         if (!root_)
             return result;
-        DynamicArray<const Node<T> *> queue(count_);
+        DynamicArray<const Node<K, T> *> queue(count_);
         queue[0] = root_.Get();
         int end = 1;
         for (int i = 0; i < end; ++i) {
             const auto *n = queue.At(i);
-            result[i] = n->value;
+            result[i] = {n->key, n->value};
             if (n->left)
                 queue[end++] = n->left.Get();
             if (n->right)
@@ -317,49 +343,84 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
         }
         return result;
     }
-    static BinaryTree FromLevelOrder(const DynamicArray<T> &values, bool search = false,
+    static BinaryTree FromLevelOrder(const DynamicArray<Entry> &values, bool search = false,
                                      Compare less = Compare{}) {
         BinaryTree tree(search, less);
         if (values.is_empty())
             return tree;
         if (search) {
-            DynamicArray<T> sorted(values);
-            std::sort(&sorted[0], &sorted[0] + sorted.GetSize(), less);
+            DynamicArray<Entry> sorted(values);
+            std::sort(&sorted[0], &sorted[0] + sorted.GetSize(),
+                      [&](const Entry &a, const Entry &b) { return less(a.key, b.key); });
             tree.root_ = BuildBalancedNodes(sorted, 0, sorted.GetSize());
             tree.count_ = sorted.GetSize();
             return tree;
         }
-        tree.root_ = make_unq<Node<T>>(values.At(0));
+        tree.root_ = make_unq<Node<K, T>>(values.At(0).key, values.At(0).value);
         tree.count_ = 1;
-        DynamicArray<Node<T> *> queue(values.GetSize());
+        DynamicArray<Node<K, T> *> queue(values.GetSize());
         queue[0] = tree.root_.Get();
         for (int i = 1; i < values.GetSize(); ++i) {
             auto *parent = queue.At((i - 1) / 2);
             auto &child = i % 2 ? parent->left : parent->right;
-            child = make_unq<Node<T>>(values.At(i));
+            child = make_unq<Node<K, T>>(values.At(i).key, values.At(i).value);
             queue[i] = child.Get();
             ++tree.count_;
         }
         return tree;
     }
-    bool Contains(const T &value) const override {
+    const Node<K, T> *FindNode(const K &key) const {
         if (search_) {
             const auto *n = root_.Get();
             while (n) {
-                if (EqualValue(n->value, value))
-                    return true;
-                n = less_(value, n->value) ? n->left.Get() : n->right.Get();
+                if (EqualKey(n->key, key))
+                    return n;
+                n = less_(key, n->key) ? n->left.Get() : n->right.Get();
             }
-            return false;
+            return nullptr;
         }
-        const auto nodes = Nodes();
-        for (int i = 0; i < nodes.GetSize(); ++i)
-            if (EqualValue(nodes.At(i)->value, value))
-                return true;
-        return false;
+        ArrayBuffer<const Node<K, T> *> stack;
+        if (root_)
+            stack.Push(root_.Get());
+        while (!stack.Empty()) {
+            const auto *node = stack.Pop();
+            if (EqualKey(node->key, key))
+                return node;
+            if (node->right)
+                stack.Push(node->right.Get());
+            if (node->left)
+                stack.Push(node->left.Get());
+        }
+        return nullptr;
     }
-    std::string FindPath(const T &value) const {
-
+    bool Contains(const K &key) const override {
+        return FindNode(key) != nullptr;
+    }
+    const T &Get(const K &key) const override {
+        const auto *node = FindNode(key);
+        if (!node)
+            throw PathException("Ключ не найден");
+        return node->value;
+    }
+    void SetValue(const K &key, const T &value) override {
+        auto *node = const_cast<Node<K, T> *>(FindNode(key));
+        if (!node)
+            throw PathException("Ключ не найден");
+        node->value = value;
+    }
+    std::string FindPath(const K &key) const {
+        if (search_) {
+            const auto *node = root_.Get();
+            std::string path;
+            while (node) {
+                if (EqualKey(node->key, key))
+                    return path;
+                const bool left = less_(key, node->key);
+                path += left ? 'L' : 'R';
+                node = left ? node->left.Get() : node->right.Get();
+            }
+            throw PathException("Ключ не найден");
+        }
         ArrayBuffer<VisitFrame> stack;
         if (root_)
             stack.Push({root_.Get(), 0});
@@ -367,7 +428,7 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
         while (!stack.Empty()) {
             auto frame = stack.Pop();
             if (frame.stage == 0) {
-                if (EqualValue(frame.node->value, value))
+                if (EqualKey(frame.node->key, key))
                     return path;
                 stack.Push({frame.node, 1});
                 if (frame.node->left) {
@@ -385,37 +446,43 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
             } else if (frame.node->right)
                 path.pop_back();
         }
-        throw PathException("Значение не найдено");
+        throw PathException("Ключ не найден");
     }
-    bool Remove(const T &value) override {
-        return Erase(value);
+    bool Remove(const K &key) override {
+        return Erase(key);
     }
-    bool Erase(const T &value) {
+    bool Erase(const K &key) {
         if (!root_)
             return false;
         if (search_) {
             auto *slot = &root_;
-            while (*slot && !EqualValue((*slot)->value, value))
-                slot = less_(value, (*slot)->value) ? &(*slot)->left : &(*slot)->right;
+            while (*slot && !EqualKey((*slot)->key, key))
+                slot = less_(key, (*slot)->key) ? &(*slot)->left : &(*slot)->right;
             if (!*slot)
                 return false;
-            if ((*slot)->left && (*slot)->right) {
-                auto *successor = &(*slot)->right;
+            UnqPtr<Node<K, T>> old = std::move(*slot);
+            if (old->left && old->right) {
+                auto *successor = &old->right;
                 while ((*successor)->left)
                     successor = &(*successor)->left;
-                (*slot)->value = (*successor)->value;
-                slot = successor;
-            }
-            UnqPtr<Node<T>> old = std::move(*slot);
-            *slot = old->left ? std::move(old->left) : std::move(old->right);
+                UnqPtr<Node<K, T>> replacement = std::move(*successor);
+                *successor = std::move(replacement->right);
+                replacement->left = std::move(old->left);
+                replacement->right = std::move(old->right);
+                *slot = std::move(replacement);
+            } else
+                *slot = old->left ? std::move(old->left) : std::move(old->right);
         } else {
-            ArrayBuffer<UnqPtr<Node<T>> *> queue;
+            const auto *target = FindNode(key);
+            if (!target)
+                return false;
+            ArrayBuffer<UnqPtr<Node<K, T>> *> queue;
             queue.Push(&root_);
-            Node<T> *found = nullptr;
+            UnqPtr<Node<K, T>> *found = nullptr;
             for (int i = 0; i < queue.Size(); ++i) {
                 auto *n = queue[i]->Get();
-                if (!found && EqualValue(n->value, value))
-                    found = n;
+                if (n == target)
+                    found = queue[i];
                 if (n->left)
                     queue.Push(&n->left);
                 if (n->right)
@@ -424,9 +491,15 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
             if (!found)
                 return false;
             auto *last = queue[queue.Size() - 1];
-            if (found != last->Get())
-                found->value = (*last)->value;
-            last->Reset();
+            if (found == last)
+                last->Reset();
+            else {
+                UnqPtr<Node<K, T>> replacement = std::move(*last);
+                UnqPtr<Node<K, T>> old = std::move(*found);
+                replacement->left = std::move(old->left);
+                replacement->right = std::move(old->right);
+                *found = std::move(replacement);
+            }
         }
         --count_;
         return true;
@@ -444,14 +517,14 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
         const auto &node = NodeAt(path);
         BinaryTree result(search_, less_);
         struct Work {
-            const Node<T> *src = nullptr;
-            UnqPtr<Node<T>> *dst = nullptr;
+            const Node<K, T> *src = nullptr;
+            UnqPtr<Node<K, T>> *dst = nullptr;
         };
         ArrayBuffer<Work> stack;
         stack.Push({&node, &result.root_});
         while (!stack.Empty()) {
             const auto w = stack.Pop();
-            *w.dst = make_unq<Node<T>>(w.src->value);
+            *w.dst = make_unq<Node<K, T>>(w.src->key, w.src->value);
             ++result.count_;
             if (w.src->right)
                 stack.Push({w.src->right.Get(), &(*w.dst)->right});
@@ -460,8 +533,8 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
         }
         return result;
     }
-    BinaryTree Subtree(const T &value) const {
-        return SubtreeAt(FindPath(value));
+    BinaryTree Subtree(const K &key) const {
+        return SubtreeAt(FindPath(key));
     }
     bool ContainsSubtree(const BinaryTree &subtree) const {
         if (subtree.Empty())
@@ -478,8 +551,8 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
     bool operator!=(const BinaryTree &other) const {
         return !(*this == other);
     }
-    BinaryTree &operator+=(const T &value) {
-        Insert(value);
+    BinaryTree &operator+=(const Entry &entry) {
+        Insert(entry);
         return *this;
     }
     BinaryTree operator+(const BinaryTree &other) const {
@@ -489,7 +562,7 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
         if (!root_)
             return 0;
         struct Work {
-            const Node<T> *n = nullptr;
+            const Node<K, T> *n = nullptr;
             int depth = 0;
         };
         ArrayBuffer<Work> stack;
@@ -506,32 +579,33 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
         return h;
     }
     bool ValidateSearch() const {
-        const auto v = Values(TraversalOrder::LKR);
+        const auto v = Keys(TraversalOrder::LKR);
         for (int i = 1; i < v.GetSize(); ++i)
             if (less_(v.At(i), v.At(i - 1)))
                 return false;
         return true;
     }
     void Balance() {
-        auto values = Values(search_ ? TraversalOrder::LKR : TraversalOrder::KLR);
+        auto values = Entries(search_ ? TraversalOrder::LKR : TraversalOrder::KLR);
         auto root = BuildBalancedNodes(values, 0, values.GetSize());
         Destroy(root_);
         root_ = std::move(root);
     }
     template <class F>
-    auto Map(F function) const -> BinaryTree<decltype(function(std::declval<const T &>()))> {
-        using U = decltype(function(std::declval<const T &>()));
-        BinaryTree<U> result;
+    auto Map(F function) const
+        -> BinaryTree<K, std::decay_t<decltype(function(std::declval<const T &>()))>, Compare> {
+        using U = std::decay_t<decltype(function(std::declval<const T &>()))>;
+        BinaryTree<K, U, Compare> result(search_, less_);
         struct Work {
-            const Node<T> *src = nullptr;
-            UnqPtr<Node<U>> *dst = nullptr;
+            const Node<K, T> *src = nullptr;
+            UnqPtr<Node<K, U>> *dst = nullptr;
         };
         ArrayBuffer<Work> stack;
         if (root_)
             stack.Push({root_.Get(), &result.root_});
         while (!stack.Empty()) {
             auto w = stack.Pop();
-            *w.dst = make_unq<Node<U>>(function(w.src->value));
+            *w.dst = make_unq<Node<K, U>>(w.src->key, function(w.src->value));
             ++result.count_;
             if (w.src->right)
                 stack.Push({w.src->right.Get(), &(*w.dst)->right});
@@ -541,11 +615,11 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
         return result;
     }
     template <class Predicate> BinaryTree Where(Predicate predicate) const {
-        const auto values = Values();
-        ArrayBuffer<T> filtered;
+        const auto values = Entries();
+        ArrayBuffer<Entry> filtered;
         filtered.Reserve(count_);
         for (int i = 0; i < values.GetSize(); ++i)
-            if (predicate(values.At(i)))
+            if (predicate(values.At(i).key, values.At(i).value))
                 filtered.Push(values.At(i));
         return FromLevelOrder(filtered.ToArray(), search_, less_);
     }
@@ -559,29 +633,31 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
     BinaryTree Merge(const BinaryTree &other) const {
         if (other.count_ > std::numeric_limits<int>::max() - count_)
             throw SizeException("Результат слияния слишком большой");
-        const auto a = Values(), b = other.Values();
-        DynamicArray<T> values(count_ + other.count_);
+        const auto a = Entries(), b = other.Entries();
+        DynamicArray<Entry> values(count_ + other.count_);
         for (int i = 0; i < count_; ++i)
             values[i] = a.At(i);
         for (int i = 0; i < other.count_; ++i)
             values[count_ + i] = b.At(i);
         return FromLevelOrder(values, search_, less_);
     }
-    UnqPtr<IEnumerator<T>>
+    UnqPtr<IEnumerator<Entry>>
     GetEnumerator(TraversalOrder order = TraversalOrder::KLR) const override {
-        return make_unq<TreeEnumerator<T>>(Values(order));
+        return make_unq<TreeEnumerator<Entry>>(Entries(order));
     }
 
     std::string ToString(const std::string &format = "{K}(L)[R]") const;
     std::string ToString(TraversalOrder order) const;
     static BinaryTree FromString(const std::string &s, const std::string &format = "{K}(L)[R]",
-                                 bool search = false);
-    static BinaryTree FromString(const std::string &s, TraversalOrder order, bool search = false);
+                                 bool search = false, Compare compare = Compare{});
+    static BinaryTree FromString(const std::string &s, TraversalOrder order, bool search = false,
+                                 Compare compare = Compare{});
     std::string ToParentList() const;
-    static BinaryTree FromParentList(const std::string &s, bool search = false);
-    ThreadedTree<T> Thread(TraversalOrder order = TraversalOrder::LKR) const {
+    static BinaryTree FromParentList(const std::string &s, bool search = false,
+                                     Compare compare = Compare{});
+    ThreadedTree<K, T> Thread(TraversalOrder order = TraversalOrder::LKR) const {
         const auto nodes = Nodes(order);
-        ThreadedTree<T> out;
+        ThreadedTree<K, T> out;
         out.nodes.Resize(count_);
         out.order = order;
         if (Empty())
@@ -589,16 +665,16 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
         out.first = 0;
         out.last = count_ - 1;
         struct Address {
-            const Node<T> *ptr = nullptr;
+            const Node<K, T> *ptr = nullptr;
             int index = -1;
         };
         DynamicArray<Address> sorted(count_);
         for (int i = 0; i < count_; ++i)
             sorted[i] = {nodes.At(i), i};
-        const std::less<const Node<T> *> before;
+        const std::less<const Node<K, T> *> before;
         std::sort(&sorted[0], &sorted[0] + count_,
                   [&](const Address &a, const Address &b) { return before(a.ptr, b.ptr); });
-        auto indexOf = [&](const Node<T> *p) {
+        auto indexOf = [&](const Node<K, T> *p) {
             if (!p)
                 return -1;
             int l = 0, r = count_;
@@ -613,6 +689,7 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
         };
         for (int i = 0; i < count_; ++i) {
             auto &link = out.nodes[i];
+            link.key = nodes.At(i)->key;
             link.value = nodes.At(i)->value;
             link.previous = i - 1;
             link.next = i + 1 < count_ ? i + 1 : -1;
@@ -625,12 +702,12 @@ template <class T, class Compare = ValueLess<T>> class BinaryTree : public IColl
     }
 };
 
-template <class T, class Compare>
-std::string BinaryTree<T, Compare>::ToString(const std::string &format) const {
+template <class K, class T, class Compare>
+std::string BinaryTree<K, T, Compare>::ToString(const std::string &format) const {
     const TreeFormat f(format);
     std::string result;
     struct Task {
-        const Node<T> *n = nullptr;
+        const Node<K, T> *n = nullptr;
         char kind = 'N';
         char ch = 0;
     };
@@ -643,7 +720,7 @@ std::string BinaryTree<T, Compare>::ToString(const std::string &format) const {
             continue;
         }
         if (t.kind == 'V') {
-            const std::string payload = ValueCodec<T>::Encode(t.n->value);
+            const std::string payload = ValueCodec<Entry>::Encode({t.n->key, t.n->value});
             result += std::to_string(payload.size()) + ":" + payload;
             continue;
         }
@@ -663,19 +740,20 @@ std::string BinaryTree<T, Compare>::ToString(const std::string &format) const {
     return result;
 }
 
-template <class T, class Compare>
-std::string BinaryTree<T, Compare>::ToString(TraversalOrder order) const {
+template <class K, class T, class Compare>
+std::string BinaryTree<K, T, Compare>::ToString(TraversalOrder order) const {
     return ToString(TreeFormat::ForOrder(order));
 }
 
-template <class T, class Compare>
-BinaryTree<T, Compare> BinaryTree<T, Compare>::FromString(const std::string &s,
-                                                          const std::string &format, bool search) {
+template <class K, class T, class Compare>
+BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(const std::string &s,
+                                                          const std::string &format, bool search,
+                                                        Compare compare) {
     const TreeFormat f(format);
-    BinaryTree tree(search);
+    BinaryTree tree(search, compare);
     struct Task {
-        UnqPtr<Node<T>> *slot = nullptr;
-        Node<T> *node = nullptr;
+        UnqPtr<Node<K, T>> *slot = nullptr;
+        Node<K, T> *node = nullptr;
         char kind = 'N';
         char ch = 0;
     };
@@ -689,7 +767,9 @@ BinaryTree<T, Compare> BinaryTree<T, Compare>::FromString(const std::string &s,
             continue;
         }
         if (t.kind == 'V') {
-            t.node->value = ValueCodec<T>::Decode(ReadPayload(s, pos));
+            const auto entry = ValueCodec<Entry>::Decode(ReadPayload(s, pos));
+            t.node->key = entry.key;
+            t.node->value = entry.value;
             continue;
         }
         if (pos >= s.size())
@@ -699,7 +779,7 @@ BinaryTree<T, Compare> BinaryTree<T, Compare>::FromString(const std::string &s,
             continue;
         }
         tree.CheckGrowth();
-        *t.slot = make_unq<Node<T>>();
+        *t.slot = make_unq<Node<K, T>>();
         ++tree.count_;
         auto *n = t.slot->Get();
         for (int i = 2; i >= 0; --i) {
@@ -718,18 +798,18 @@ BinaryTree<T, Compare> BinaryTree<T, Compare>::FromString(const std::string &s,
     return tree;
 }
 
-template <class T, class Compare>
-BinaryTree<T, Compare> BinaryTree<T, Compare>::FromString(const std::string &s,
-                                                          TraversalOrder order, bool search) {
-    return FromString(s, TreeFormat::ForOrder(order), search);
+template <class K, class T, class Compare>
+BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(const std::string &s,
+                                                          TraversalOrder order, bool search, Compare compare) {
+    return FromString(s, TreeFormat::ForOrder(order), search, compare);
 }
 
-template <class T, class Compare> std::string BinaryTree<T, Compare>::ToParentList() const {
-    std::string out = "BT_PAIRS 1 " + std::to_string(count_) + "\n";
+template <class K, class T, class Compare> std::string BinaryTree<K, T, Compare>::ToParentList() const {
+    std::string out = "BT_PAIRS 2 " + std::to_string(count_) + "\n";
     if (!root_)
         return out;
     struct Item {
-        const Node<T> *n = nullptr;
+        const Node<K, T> *n = nullptr;
         int parent = -1;
         char side = 'K';
     };
@@ -738,7 +818,7 @@ template <class T, class Compare> std::string BinaryTree<T, Compare>::ToParentLi
     int end = 1;
     for (int i = 0; i < end; ++i) {
         const auto item = queue.At(i);
-        const auto value = ValueCodec<T>::Encode(item.n->value);
+        const auto value = ValueCodec<Entry>::Encode({item.n->key, item.n->value});
         out += std::to_string(i) + " " + std::to_string(item.parent) + " " + item.side + " " +
                std::to_string(value.size()) + ":" + value + "\n";
         if (item.n->left)
@@ -749,18 +829,19 @@ template <class T, class Compare> std::string BinaryTree<T, Compare>::ToParentLi
     return out;
 }
 
-template <class T, class Compare>
-BinaryTree<T, Compare> BinaryTree<T, Compare>::FromParentList(const std::string &s, bool search) {
+template <class K, class T, class Compare>
+BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromParentList(const std::string &s, bool search,
+                                                               Compare compare) {
     std::istringstream input(s);
     std::string magic;
     int version, count;
-    if (!(input >> magic >> version >> count) || magic != "BT_PAIRS" || version != 1 || count < 0 ||
+    if (!(input >> magic >> version >> count) || magic != "BT_PAIRS" || version != 2 || count < 0 ||
         static_cast<std::size_t>(count) > s.size())
         throw ParseException("Некорректный заголовок списка «узел–родитель»");
     if (input.get() != '\n')
         throw ParseException("После заголовка ожидался перевод строки");
     struct Record {
-        T value{};
+        Entry entry{};
         int left = -1, right = -1, parent = -2;
         char side = 0;
         bool seen = false;
@@ -779,7 +860,7 @@ BinaryTree<T, Compare> BinaryTree<T, Compare>::FromParentList(const std::string 
         if (position < 0)
             throw ParseException("Отсутствует значение узла");
         std::size_t pos = static_cast<std::size_t>(position);
-        records[id].value = ValueCodec<T>::Decode(ReadPayload(s, pos));
+        records[id].entry = ValueCodec<Entry>::Decode(ReadPayload(s, pos));
         Expect(s, pos, '\n');
         input.seekg(static_cast<std::streamoff>(pos));
         records[id].parent = parent;
@@ -795,7 +876,7 @@ BinaryTree<T, Compare> BinaryTree<T, Compare>::FromParentList(const std::string 
     if (input.peek() != std::char_traits<char>::eof())
         throw ParseException("Лишние данные после списка родителей");
     if (count == 0)
-        return BinaryTree(search);
+        return BinaryTree(search, compare);
     if (root == -1)
         throw ParseException("Корень отсутствует");
     for (int i = 0; i < count; ++i)
@@ -822,15 +903,15 @@ BinaryTree<T, Compare> BinaryTree<T, Compare>::FromParentList(const std::string 
             }
     if (end != count)
         throw ParseException("Список родителей несвязен или содержит цикл");
-    BinaryTree tree(search);
-    DynamicArray<Node<T> *> nodes(count);
+    BinaryTree tree(search, compare);
+    DynamicArray<Node<K, T> *> nodes(count);
     for (int i = 0; i < count; ++i) {
         int id = queue[i];
         auto &r = records[id];
         auto *slot = r.parent == -1
                          ? &tree.root_
                          : (r.side == 'L' ? &nodes[r.parent]->left : &nodes[r.parent]->right);
-        *slot = make_unq<Node<T>>(r.value);
+        *slot = make_unq<Node<K, T>>(r.entry.key, r.entry.value);
         nodes[id] = slot->Get();
         ++tree.count_;
     }

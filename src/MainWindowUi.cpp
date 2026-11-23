@@ -57,7 +57,7 @@ void MainWindow::BuildUi() {
     type_->setObjectName("typeCombo");
     type_->addItems({"Целые числа", "Вещественные числа", "Комплексные числа", "Строки", "Функции",
                      "Студенты", "Преподаватели"});
-    dataForm->addRow("Тип", type_);
+    dataForm->addRow("Тип значения", type_);
     mode_ = new QComboBox;
     mode_->setObjectName("modeCombo");
     mode_->addItems({"Обычное бинарное дерево", "Бинарное дерево поиска"});
@@ -68,8 +68,8 @@ void MainWindow::BuildUi() {
     input_ = new QPlainTextEdit;
     input_->setObjectName("valuesInput");
     input_->setMaximumHeight(110);
-    dataForm->addRow("По одному\nв строке", input_);
-    auto *build = new QPushButton("Построить A из значений");
+    dataForm->addRow("Ключ | значение\nпо паре в строке", input_);
+    auto *build = new QPushButton("Построить A из пар");
     build->setObjectName("buildButton");
     dataForm->addRow(build);
     controlsLayout->addWidget(dataGroup);
@@ -85,8 +85,8 @@ void MainWindow::BuildUi() {
     maximum_ = new QSpinBox;
     maximum_->setRange(-1000000, 1000000);
     maximum_->setValue(100);
-    autoForm->addRow("Минимум", minimum_);
-    autoForm->addRow("Максимум", maximum_);
+    autoForm->addRow("Минимум ключа", minimum_);
+    autoForm->addRow("Максимум ключа", maximum_);
     seed_ = new QSpinBox;
     seed_->setRange(0, 1000000);
     seed_->setValue(42);
@@ -97,6 +97,10 @@ void MainWindow::BuildUi() {
     controlsLayout->addWidget(autoGroup);
     auto *opGroup = new QGroupBox("Операции");
     auto *opForm = new QFormLayout(opGroup);
+    key_ = new QLineEdit;
+    key_->setObjectName("keyInput");
+    key_->setPlaceholderText("Целое число для поиска и сравнения");
+    opForm->addRow("Ключ", key_);
     value_ = new QLineEdit;
     value_->setObjectName("valueInput");
     opForm->addRow("Значение", value_);
@@ -112,31 +116,43 @@ void MainWindow::BuildUi() {
     opForm->addRow("Обход", order_);
     action_ = new QComboBox;
     action_->setObjectName("actionCombo");
-    action_->addItems({"Вставить значение", "Вставить по пути", "Удалить значение",
-                       "Удалить поддерево", "Найти значение", "Найти по пути", "Относительный путь",
-                       "Извлечь по значению", "Извлечь по пути", "Вхождение поддерева B",
+    action_->addItems({"Вставить пару", "Вставить по пути", "Удалить по ключу",
+                       "Удалить поддерево", "Найти по ключу", "Найти по пути", "Относительный путь",
+                       "Извлечь по ключу", "Извлечь по пути", "Вхождение поддерева B",
                        "Слияние A + B", "map — преобразовать A", "where — отфильтровать A",
-                       "reduce — свернуть A", "Балансировка", "Прошивка", "Обход", "Очистить A"});
+                       "reduce — свернуть A", "Балансировка", "Прошивка", "Обход", "Очистить A",
+                       "Изменить значение по ключу"});
     opForm->addRow(action_);
     map_ = new QComboBox;
     map_->addItems({"Числа: x + 1", "Числа: x × 2", "Числа: −x"});
     opForm->addRow("map", map_);
+    mapParameter_ = new QLineEdit;
+    mapParameter_->setObjectName("mapParameterInput");
+    mapParameter_->setPlaceholderText("Суффикс строки / имя функции");
+    mapParameterLabel_ = new QLabel("Параметр map");
+    mapParameterLabel_->setObjectName("mapParameterLabel");
+    opForm->addRow(mapParameterLabel_, mapParameter_);
     parameter_ = new QLineEdit;
-    parameter_->setPlaceholderText("where: значение; map: суффикс / имя функции");
-    opForm->addRow("Параметр", parameter_);
+    parameter_->setObjectName("filterKeyInput");
+    parameter_->setPlaceholderText("Целый ключ для фильтра where");
+    opForm->addRow("Ключ для where", parameter_);
     predicate_ = new QComboBox;
     predicate_->addItems({"Не меньше параметра", "Не больше параметра", "Равно параметру"});
     opForm->addRow("where", predicate_);
     functionX_ = new QDoubleSpinBox;
+    functionX_->setObjectName("functionXInput");
     functionX_->setRange(-10000, 10000);
     functionX_->setValue(2);
-    opForm->addRow("x для функций", functionX_);
+    functionXLabel_ = new QLabel("x для функций");
+    functionXLabel_->setObjectName("functionXLabel");
+    opForm->addRow(functionXLabel_, functionX_);
     auto *apply = new QPushButton("Выполнить");
     apply->setObjectName("applyButton");
     opForm->addRow(apply);
     auto *semantics =
         new QLabel("map: строки + суффикс; функции → выбранное имя; персоны: id + 1.\nwhere "
-                   "сравнивает значения. reduce суммирует числа, id или f(x); строки соединяет.");
+                   "сравнивает ключи. map меняет только значения. reduce суммирует значения, "
+                   "id или f(x); строки соединяет. Повторы ключей допустимы.");
     semantics->setWordWrap(true);
     opForm->addRow(semantics);
     controlsLayout->addWidget(opGroup);
@@ -153,6 +169,7 @@ void MainWindow::BuildUi() {
     stats_->setObjectName("treeStats");
     rightLayout->addWidget(stats_);
     scene_ = new QGraphicsScene(this);
+    scene_->setObjectName("treeScene");
     view_ = new ZoomView(scene_);
     view_->setRenderHint(QPainter::Antialiasing);
     view_->setMinimumHeight(260);
@@ -165,9 +182,9 @@ void MainWindow::BuildUi() {
     secondaryInput_ = new QPlainTextEdit;
     secondaryInput_->setObjectName("secondaryInput");
     secondaryInput_->setMaximumHeight(70);
-    secondaryInput_->setPlaceholderText("Значения дерева B, по одному в строке");
+    secondaryInput_->setPlaceholderText("Пары дерева B: ключ | значение, по паре в строке");
     rightLayout->addWidget(secondaryInput_);
-    auto *buildB = new QPushButton("Построить дерево B из этих значений");
+    auto *buildB = new QPushButton("Построить дерево B из этих пар");
     buildB->setObjectName("buildSecondaryButton");
     rightLayout->addWidget(buildB);
     output_ = new QPlainTextEdit;
@@ -183,6 +200,7 @@ void MainWindow::BuildUi() {
     format_ = new QLineEdit("{К}(Л)[П]");
     format_->setObjectName("formatInput");
     storage_ = new QComboBox;
+    storage_->setObjectName("storageCombo");
     storage_->addItems({"Строка форматирования", "Фиксированный обход (выбран на вкладке Дерево)",
                         "Список «узел–родитель»"});
     ioForm->addRow("Формат", storage_);
@@ -190,8 +208,9 @@ void MainWindow::BuildUi() {
     ioLayout->addLayout(ioForm);
     auto *ioHint =
         new QLabel("К/Л/П (K/L/R) должны встретиться по одному разу, каждый внутри двух скобок. "
-                   "Примеры: {К}(Л)[П], [П]{К}(Л). Пустое поддерево: #. Значение: число байтов "
-                   "UTF-8, двоеточие и само значение. Формат и тип должны совпадать при чтении.");
+                   "Примеры: {К}(Л)[П], [П]{К}(Л). Пустое поддерево: #. К обозначает узел "
+                   "с парой «ключ–значение» KV1; длины полей указаны в байтах UTF-8. "
+                   "Список родителей: BT_PAIRS 2. Формат и тип значения должны совпадать при чтении.");
     ioHint->setWordWrap(true);
     ioLayout->addWidget(ioHint);
     serialized_ = new QPlainTextEdit;
@@ -234,11 +253,11 @@ void MainWindow::BuildUi() {
     sizes_ = new QLineEdit("10000, 100000, 1000000");
     sizes_->setObjectName("benchmarkSizes");
     benchLayout->addWidget(
-        new QLabel("Размеры через запятую, от 1 до 100 000 000. Данные: целые числа 0…n−1, полное "
-                   "дерево. Время в мс; один замер на размер."));
+        new QLabel("Размеры через запятую, от 1 до 100 000 000. Ключи: 0…n−1; значения: n−1…0. "
+                   "Полное дерево. Время в мс; один замер на размер."));
     benchLayout->addWidget(sizes_);
     auto *benchNote =
-        new QLabel("Для 10⁷–10⁸ узлов требуется много памяти (пиково около 1–12 ГБ). Время "
+        new QLabel("Для 10⁷–10⁸ узлов требуется много памяти (пиково несколько гигабайт). Время "
                    "map/where включает освобождение результата. Отмена проверяется между "
                    "алгоритмами. Замеры выполняются в отдельном потоке.");
     benchNote->setWordWrap(true);

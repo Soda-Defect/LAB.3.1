@@ -1,8 +1,9 @@
 #pragma once
 #include "UnqPtr.h"
 
-template <class T> struct Node {
-    T value;
-    UnqPtr<Node<T>> left, right;
-    explicit Node(const T &v = T{}) : value(v) {}
+template <class K, class V> struct Node {
+    K key;
+    V value;
+    UnqPtr<Node<K, V>> left, right;
+    explicit Node(const K &k = K{}, const V &v = V{}) : key(k), value(v) {}
 };
