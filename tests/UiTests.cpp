@@ -7,6 +7,8 @@
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QSet>
+#include <QSpinBox>
 #include <QTableWidget>
 #include <QTabWidget>
 #include <QtTest>
@@ -224,6 +226,69 @@ class UiTests : public QObject {
             QVERIFY(output->toPlainText().startsWith("Ошибка:"));
             QVERIFY(stats->text().contains("1 узлов"));
         }
+    }
+    void UniqueKeysInInterface() {
+        MainWindow w;
+        auto *mode = w.findChild<QComboBox *>("modeCombo");
+        auto *action = w.findChild<QComboBox *>("actionCombo");
+        auto *key = w.findChild<QLineEdit *>("keyInput");
+        auto *input = w.findChild<QPlainTextEdit *>("valuesInput");
+        auto *output = w.findChild<QPlainTextEdit *>("operationOutput");
+        auto *stats = w.findChild<QLabel *>("treeStats");
+        auto *apply = w.findChild<QPushButton *>("applyButton");
+        auto *build = w.findChild<QPushButton *>("buildButton");
+        for (int m = 0; m < 2; ++m) {
+            mode->setCurrentIndex(m);
+            key->setText("8");
+            for (int operation : {0, 10}) {
+                action->setCurrentIndex(operation);
+                apply->click();
+                QCOMPARE(output->toPlainText(), QString("Ошибка: Ключ уже существует"));
+            }
+            input->setPlainText("1 | 10\n2 | 20\n1 | 30");
+            build->click();
+            QCOMPARE(output->toPlainText(), QString("Ошибка: Ключ уже существует"));
+            QVERIFY(stats->text().contains("A: 7 узлов"));
+            action->setCurrentIndex(4);
+            apply->click();
+            QVERIFY(output->toPlainText().contains("Значение: 80"));
+        }
+    }
+    void GenerationProducesUniqueKeys() {
+        MainWindow w;
+        auto *count = w.findChild<QSpinBox *>("generateCountInput");
+        auto *minimum = w.findChild<QSpinBox *>("minimumKeyInput");
+        auto *maximum = w.findChild<QSpinBox *>("maximumKeyInput");
+        auto *generate = w.findChild<QPushButton *>("generateButton");
+        auto *input = w.findChild<QPlainTextEdit *>("valuesInput");
+        auto *output = w.findChild<QPlainTextEdit *>("operationOutput");
+        auto *stats = w.findChild<QLabel *>("treeStats");
+        minimum->setValue(-1);
+        maximum->setValue(1);
+        count->setValue(3);
+        generate->click();
+        QVERIFY(stats->text().contains("A: 3 узлов"));
+        const auto entries = input->toPlainText();
+        QSet<int> keys;
+        const auto lines = entries.split('\n');
+        QCOMPARE(lines.size(), 3);
+        for (const auto &line : lines)
+            keys.insert(line.section('|', 0, 0).toInt());
+        const QSet<int> expected{-1, 0, 1};
+        QCOMPARE(keys, expected);
+
+        generate->click();
+        QCOMPARE(input->toPlainText(), entries);
+        count->setValue(4);
+        generate->click();
+        QVERIFY(output->toPlainText().contains("Недостаточно уникальных ключей в диапазоне (максимум 3)"));
+        QCOMPARE(input->toPlainText(), entries);
+        QVERIFY(stats->text().contains("A: 3 узлов"));
+
+        count->setValue(0);
+        generate->click();
+        QVERIFY(input->toPlainText().isEmpty());
+        QVERIFY(stats->text().contains("A: 0 узлов"));
     }
     void TestsStartThroughButton() {
         MainWindow w;

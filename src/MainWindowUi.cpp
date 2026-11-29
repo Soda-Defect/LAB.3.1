@@ -76,13 +76,16 @@ void MainWindow::BuildUi() {
     auto *autoGroup = new QGroupBox("Автоматический ввод");
     auto *autoForm = new QFormLayout(autoGroup);
     generateCount_ = new QSpinBox;
+    generateCount_->setObjectName("generateCountInput");
     generateCount_->setRange(0, 10000);
     generateCount_->setValue(15);
     autoForm->addRow("Количество", generateCount_);
     minimum_ = new QSpinBox;
+    minimum_->setObjectName("minimumKeyInput");
     minimum_->setRange(-1000000, 1000000);
     minimum_->setValue(1);
     maximum_ = new QSpinBox;
+    maximum_->setObjectName("maximumKeyInput");
     maximum_->setRange(-1000000, 1000000);
     maximum_->setValue(100);
     autoForm->addRow("Минимум ключа", minimum_);
@@ -152,7 +155,7 @@ void MainWindow::BuildUi() {
     auto *semantics =
         new QLabel("map: строки + суффикс; функции → выбранное имя; персоны: id + 1.\nwhere "
                    "сравнивает ключи. map меняет только значения. reduce суммирует значения, "
-                   "id или f(x); строки соединяет. Повторы ключей допустимы.");
+                   "id или f(x); строки соединяет. Ключи внутри дерева уникальны.");
     semantics->setWordWrap(true);
     opForm->addRow(semantics);
     controlsLayout->addWidget(opGroup);

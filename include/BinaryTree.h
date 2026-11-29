@@ -3,6 +3,7 @@
 #include <cctype>
 #include <functional>
 #include <limits>
+#include <memory>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -18,8 +19,6 @@
 template <class K, class T, class Compare = ValueLess<K>>
 class BinaryTree : public ICollection<K, T> {
   public:
-    using KeyType = K;
-    using ValueType = T;
     using Entry = KeyValue<K, T>;
 
   private:
@@ -35,6 +34,43 @@ class BinaryTree : public ICollection<K, T> {
     };
     bool EqualKey(const K &a, const K &b) const {
         return !less_(a, b) && !less_(b, a);
+    }
+    void CheckKeyAvailable(const K &key) const {
+        if (Contains(key))
+            throw OperationException("Ключ уже существует");
+    }
+    template <class KeyAt> bool HasDuplicateKeys(int size, KeyAt keyAt) const {
+        int i = 1;
+        while (i < size && less_(keyAt(i - 1), keyAt(i)))
+            ++i;
+        if (i >= size)
+            return false;
+        if (!less_(keyAt(i), keyAt(i - 1)))
+            return true;
+
+        DynamicArray<const K *> keys(size);
+        for (int j = 0; j < size; ++j)
+            keys[j] = std::addressof(keyAt(j));
+        auto *begin = &keys[0];
+        auto *end = begin + size;
+        std::sort(begin, end, [&](const K *a, const K *b) { return less_(*a, *b); });
+        return std::adjacent_find(begin, end, [&](const K *a, const K *b) {
+                   return !less_(*a, *b);
+               }) != end;
+    }
+    void CheckUniqueEntries(const DynamicArray<Entry> &entries) const {
+        if (HasDuplicateKeys(entries.GetSize(), [&](int i) -> const K & { return entries.At(i).key; }))
+            throw OperationException("Ключ уже существует");
+    }
+    void ValidateReadTree() const {
+        const auto nodes = Nodes(TraversalOrder::LKR);
+        const auto keyAt = [&](int i) -> const K & { return nodes.At(i)->key; };
+        if (HasDuplicateKeys(nodes.GetSize(), keyAt))
+            throw ParseException("Ключ уже существует");
+        if (search_)
+            for (int i = 1; i < nodes.GetSize(); ++i)
+                if (!less_(keyAt(i - 1), keyAt(i)))
+                    throw ParseException("Прочитанные данные нарушают порядок дерева поиска");
     }
     void CheckGrowth() const {
         if (count_ == std::numeric_limits<int>::max())
@@ -244,6 +280,7 @@ class BinaryTree : public ICollection<K, T> {
         if (slot)
             throw PathException("Указанная позиция занята");
         CheckGrowth();
+        CheckKeyAvailable(key);
         slot = make_unq<Node<K, T>>(key, value);
         ++count_;
     }
@@ -255,10 +292,18 @@ class BinaryTree : public ICollection<K, T> {
     }
     void Insert(const K &key, const T &value) {
         CheckGrowth();
+        if (!search_)
+            CheckKeyAvailable(key);
         if (search_) {
             auto *slot = &root_;
-            while (*slot)
-                slot = less_(key, (*slot)->key) ? &(*slot)->left : &(*slot)->right;
+            while (*slot) {
+                if (less_(key, (*slot)->key))
+                    slot = &(*slot)->left;
+                else if (less_((*slot)->key, key))
+                    slot = &(*slot)->right;
+                else
+                    throw OperationException("Ключ уже существует");
+            }
             *slot = make_unq<Node<K, T>>(key, value);
         } else if (!root_)
             root_ = make_unq<Node<K, T>>(key, value);
@@ -345,6 +390,12 @@ class BinaryTree : public ICollection<K, T> {
     }
     static BinaryTree FromLevelOrder(const DynamicArray<Entry> &values, bool search = false,
                                      Compare less = Compare{}) {
+        return BuildFromEntries(values, search, less, true);
+    }
+
+  private:
+    static BinaryTree BuildFromEntries(const DynamicArray<Entry> &values, bool search,
+                                       const Compare &less, bool checkUnique) {
         BinaryTree tree(search, less);
         if (values.is_empty())
             return tree;
@@ -352,10 +403,14 @@ class BinaryTree : public ICollection<K, T> {
             DynamicArray<Entry> sorted(values);
             std::sort(&sorted[0], &sorted[0] + sorted.GetSize(),
                       [&](const Entry &a, const Entry &b) { return less(a.key, b.key); });
+            if (checkUnique)
+                tree.CheckUniqueEntries(sorted);
             tree.root_ = BuildBalancedNodes(sorted, 0, sorted.GetSize());
             tree.count_ = sorted.GetSize();
             return tree;
         }
+        if (checkUnique)
+            tree.CheckUniqueEntries(values);
         tree.root_ = make_unq<Node<K, T>>(values.At(0).key, values.At(0).value);
         tree.count_ = 1;
         DynamicArray<Node<K, T> *> queue(values.GetSize());
@@ -369,6 +424,8 @@ class BinaryTree : public ICollection<K, T> {
         }
         return tree;
     }
+
+  public:
     const Node<K, T> *FindNode(const K &key) const {
         if (search_) {
             const auto *n = root_.Get();
@@ -581,7 +638,7 @@ class BinaryTree : public ICollection<K, T> {
     bool ValidateSearch() const {
         const auto v = Keys(TraversalOrder::LKR);
         for (int i = 1; i < v.GetSize(); ++i)
-            if (less_(v.At(i), v.At(i - 1)))
+            if (!less_(v.At(i - 1), v.At(i)))
                 return false;
         return true;
     }
@@ -621,7 +678,7 @@ class BinaryTree : public ICollection<K, T> {
         for (int i = 0; i < values.GetSize(); ++i)
             if (predicate(values.At(i).key, values.At(i).value))
                 filtered.Push(values.At(i));
-        return FromLevelOrder(filtered.ToArray(), search_, less_);
+        return BuildFromEntries(filtered.ToArray(), search_, less_, false);
     }
     template <class R, class F>
     R Reduce(R initial, F function, TraversalOrder order = TraversalOrder::KLR) const {
@@ -793,8 +850,7 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(const std::strin
     }
     if (pos != s.size())
         throw ParseException("Лишние символы после дерева");
-    if (search && !tree.ValidateSearch())
-        throw ParseException("Прочитанные данные нарушают порядок дерева поиска");
+    tree.ValidateReadTree();
     return tree;
 }
 
@@ -915,7 +971,6 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromParentList(const std::s
         nodes[id] = slot->Get();
         ++tree.count_;
     }
-    if (search && !tree.ValidateSearch())
-        throw ParseException("Список родителей нарушает порядок дерева поиска");
+    tree.ValidateReadTree();
     return tree;
 }

@@ -151,24 +151,36 @@ void MainWindow::LoadValues(bool secondary) {
     output_->setPlainText(secondary ? "Дерево B построено." : "Дерево A построено.");
 }
 void MainWindow::Generate() {
-    if (minimum_->value() > maximum_->value())
+    const int minimum = minimum_->value();
+    const int maximum = maximum_->value();
+    const int count = generateCount_->value();
+    if (minimum > maximum)
         throw InvalidArgumentException("Минимум превышает максимум");
+    const int available = maximum - minimum + 1;
+    if (count > available)
+        throw InvalidArgumentException("Недостаточно уникальных ключей в диапазоне (максимум " +
+                                       std::to_string(available) + ")");
+
+    DynamicArray<int> keys(count == 0 ? 0 : available);
+    for (int i = 0; i < keys.GetSize(); ++i)
+        keys[i] = minimum + i;
     std::mt19937 rng(static_cast<unsigned>(seed_->value()));
-    std::uniform_int_distribution<int> dist(minimum_->value(), maximum_->value());
+    for (int i = 0; i < count; ++i) {
+        std::uniform_int_distribution<int> dist(i, available - 1);
+        std::swap(keys[i], keys[dist(rng)]);
+    }
     std::visit(
         [&](auto &tree) {
             using T = std::decay_t<decltype(tree.Root()->value)>;
-            DynamicArray<KeyValue<int, T>> values(generateCount_->value());
-            for (int i = 0; i < values.GetSize(); ++i)
-                values[i] = {dist(rng), ExampleValue<T>(i + 1)};
+            DynamicArray<KeyValue<int, T>> values(count);
+            for (int i = 0; i < count; ++i)
+                values[i] = {keys.At(i), ExampleValue<T>(i + 1)};
             tree = BinaryTree<int, T>::FromLevelOrder(values, mode_->currentIndex() == 1);
             input_->setPlainText(EntriesText(values, 10000));
         },
         tree_);
     Refresh();
-    output_->setPlainText("Сгенерировано узлов: " + QString::number(generateCount_->value()) +
-                          ". Диапазон задаёт ключи; значения создаются по номеру элемента. "
-                          "Повторяющиеся ключи допустимы.");
+    output_->setPlainText("Сгенерировано узлов: " + QString::number(count));
 }
 
 void MainWindow::Apply() {
@@ -191,7 +203,7 @@ void MainWindow::Apply() {
                 tree.InsertAt(S(path_->text()), key(), decode());
                 break;
             case 2:
-                message = tree.Erase(key()) ? "Удалён один узел с этим ключом." : "Ключ не найден.";
+                message = tree.Erase(key()) ? "Узел удалён." : "Ключ не найден.";
                 break;
             case 3:
                 message = "Удалено узлов: " + QString::number(tree.RemoveSubtree(S(path_->text())));
