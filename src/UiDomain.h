@@ -1,4 +1,6 @@
-#pragma once
+#ifndef UIDOMAIN_H
+#define UIDOMAIN_H
+
 #include <variant>
 #include <random>
 #include "BinaryTree.h"
@@ -77,3 +79,5 @@ std::string ReduceDescription(const BinaryTree<int, T> &tree, TraversalOrder ord
         return std::to_string(
             tree.Reduce(0LL, [](long long sum, const T &v) { return sum + v.id; }, order));
 }
+
+#endif

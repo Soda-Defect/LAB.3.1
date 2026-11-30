@@ -1,4 +1,6 @@
-#pragma once
+#ifndef THREADEDTREE_H
+#define THREADEDTREE_H
+
 #include "DynamicArray.h"
 #include "TreeInterfaces.h"
 
@@ -33,3 +35,5 @@ template <class K, class T> struct ThreadedTree {
         return result;
     }
 };
+
+#endif

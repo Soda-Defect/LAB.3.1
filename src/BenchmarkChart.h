@@ -1,4 +1,6 @@
-#pragma once
+#ifndef BENCHMARKCHART_H
+#define BENCHMARKCHART_H
+
 #include <QWidget>
 #include <QPainter>
 #include <QPainterPath>
@@ -90,3 +92,5 @@ class BenchmarkChart : public QWidget {
         }
     }
 };
+
+#endif

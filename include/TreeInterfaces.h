@@ -1,4 +1,6 @@
-#pragma once
+#ifndef TREEINTERFACES_H
+#define TREEINTERFACES_H
+
 #include <string>
 #include "UnqPtr.h"
 #include "Exceptions.h"
@@ -45,3 +47,5 @@ template <class K, class V> class ICollection : public IEnumerable<KeyValue<K, V
     virtual int Count() const noexcept = 0;
     virtual void Clear() noexcept = 0;
 };
+
+#endif

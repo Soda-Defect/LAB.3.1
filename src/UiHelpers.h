@@ -1,4 +1,6 @@
-#pragma once
+#ifndef UIHELPERS_H
+#define UIHELPERS_H
+
 #include <QString>
 #include "UiDomain.h"
 namespace UiHelpers {
@@ -58,3 +60,5 @@ template <class T> DynamicArray<KeyValue<int, T>> ParseEntries(const QString &te
     return result.ToArray();
 }
 }
+
+#endif

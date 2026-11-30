@@ -1,4 +1,6 @@
-#pragma once
+#ifndef MAINWINDOW_H
+#define MAINWINDOW_H
+
 #include <QMainWindow>
 #include <atomic>
 #include "UiDomain.h"
@@ -67,3 +69,5 @@ class MainWindow : public QMainWindow {
         return failed_;
     }
 };
+
+#endif

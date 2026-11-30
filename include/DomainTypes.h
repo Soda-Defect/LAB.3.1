@@ -1,4 +1,6 @@
-#pragma once
+#ifndef DOMAINTYPES_H
+#define DOMAINTYPES_H
+
 #include <cmath>
 #include <complex>
 #include <iomanip>
@@ -203,3 +205,5 @@ template <class K, class V> struct ValueCodec<KeyValue<K, V>> {
         return {key, value};
     }
 };
+
+#endif

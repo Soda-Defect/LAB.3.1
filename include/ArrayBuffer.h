@@ -1,4 +1,5 @@
-#pragma once
+#ifndef ARRAYBUFFER
+#define ARRAYBUFFER
 #include <climits>
 #include "DynamicArray.h"
 
@@ -55,3 +56,5 @@ template <class T> class ArrayBuffer {
         return result;
     }
 };
+
+#endif

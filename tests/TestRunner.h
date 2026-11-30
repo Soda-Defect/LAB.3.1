@@ -1,4 +1,6 @@
-#pragma once
+#ifndef TESTRUNNER_H
+#define TESTRUNNER_H
+
 #include <atomic>
 #include <functional>
 #include <string>
@@ -8,5 +10,6 @@ struct TestResult {
     bool passed = false;
     double milliseconds = 0;
 };
-ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)> &progress = {},
-                                    const std::atomic_bool *cancel = nullptr);
+ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)> &progress = {}, const std::atomic_bool *cancel = nullptr);
+
+#endif

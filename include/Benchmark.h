@@ -1,4 +1,6 @@
-#pragma once
+#ifndef BENCHMARK_H
+#define BENCHMARK_H
+
 #include <atomic>
 #include <chrono>
 #include <functional>
@@ -81,3 +83,5 @@ inline std::string BenchmarkCsv(const ArrayBuffer<BenchmarkRow> &rows) {
     }
     return out.str();
 }
+
+#endif

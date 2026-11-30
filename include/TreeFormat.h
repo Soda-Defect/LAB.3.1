@@ -1,4 +1,6 @@
-#pragma once
+#ifndef TREEFORMAT_H
+#define TREEFORMAT_H
+
 #include "TreeInterfaces.h"
 
 struct TreeFormat {
@@ -48,3 +50,5 @@ struct TreeFormat {
         return s;
     }
 };
+
+#endif
