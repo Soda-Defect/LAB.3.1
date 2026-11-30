@@ -16,6 +16,11 @@
 #include "TreeFormat.h"
 #include "ThreadedTree.h"
 
+//Слишком большой файл 
+//make, where, reduce занести отдельно. 
+//Теорию подтянуть
+//VX widget лучше
+
 template <class K, class T, class Compare = ValueLess<K>>
 class BinaryTree : public ICollection<K, T> {
   public:
