@@ -98,7 +98,7 @@ void MainWindow::BuildUi() {
     generate->setObjectName("generateButton");
     autoForm->addRow(generate);
     controlsLayout->addWidget(autoGroup);
-    auto *opGroup = new QGroupBox("Операции");
+    auto *opGroup = new QGroupBox("Операции с деревом A");
     auto *opForm = new QFormLayout(opGroup);
     key_ = new QLineEdit;
     key_->setObjectName("keyInput");
@@ -168,6 +168,12 @@ void MainWindow::BuildUi() {
     rootLayout->addWidget(scroll);
     auto *right = new QWidget;
     auto *rightLayout = new QVBoxLayout(right);
+    auto *displayOptions = new QFormLayout;
+    displayedTree_ = new QComboBox;
+    displayedTree_->setObjectName("displayedTreeCombo");
+    displayedTree_->addItems({"Дерево A", "Дерево B"});
+    displayOptions->addRow("На схеме", displayedTree_);
+    rightLayout->addLayout(displayOptions);
     stats_ = new QLabel;
     stats_->setObjectName("treeStats");
     rightLayout->addWidget(stats_);
@@ -181,7 +187,7 @@ void MainWindow::BuildUi() {
     auto *fit = new QPushButton("Уместить дерево в окне");
     rightLayout->addWidget(fit);
     rightLayout->addWidget(new QLabel(
-        "Колесо мыши — масштаб; щелчок по узлу — заполнить путь. Показаны первые 6 уровней."));
+        "Колесо мыши меняет масштаб. Щелчок по узлу A заполняет путь. Показаны первые 6 уровней."));
     secondaryInput_ = new QPlainTextEdit;
     secondaryInput_->setObjectName("secondaryInput");
     secondaryInput_->setMaximumHeight(70);
@@ -304,9 +310,11 @@ void MainWindow::BuildUi() {
             [this, guarded] { guarded([this] { Generate(); }); });
     connect(apply, &QPushButton::clicked, this, [this, guarded] { guarded([this] { Apply(); }); });
     connect(fit, &QPushButton::clicked, this, [this] { FitGraph(); });
+    connect(displayedTree_, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            [this, guarded] { guarded([this] { Refresh(); }); });
     connect(scene_, &QGraphicsScene::selectionChanged, this, [this] {
         const auto selected = scene_->selectedItems();
-        if (!selected.empty())
+        if (!selected.empty() && displayedTree_->currentIndex() == 0)
             path_->setText(selected.front()->data(0).toString());
     });
     connect(encode, &QPushButton::clicked, this,

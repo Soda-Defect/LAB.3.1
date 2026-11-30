@@ -304,15 +304,18 @@ void MainWindow::Apply() {
 }
 
 void MainWindow::Refresh() {
+    const bool showSecondary = displayedTree_->currentIndex() == 1;
     scene_->clear();
     std::visit(
         [&](const auto &tree) {
-            using T = std::decay_t<decltype(tree.Root()->value)>;
-            const int secondaryCount = std::get<BinaryTree<int, T>>(secondary_).Count();
-            stats_->setText(QString("A: %1 узлов • высота %2    |    B: %3 узлов    |    %4")
-                                .arg(tree.Count())
-                                .arg(tree.Height())
-                                .arg(secondaryCount)
+            using Tree = std::decay_t<decltype(tree)>;
+            using T = typename Tree::ValueType;
+            const int height = tree.Height();
+            stats_->setText(QString("A: %1 узлов    |    B: %2 узлов    |    Высота %3: %4    |    %5")
+                                .arg(std::get<Tree>(tree_).Count())
+                                .arg(std::get<Tree>(secondary_).Count())
+                                .arg(showSecondary ? "B" : "A")
+                                .arg(height)
                                 .arg(mode_->currentText()));
             if (!tree.Root()) {
                 scene_->addText("Пустое дерево");
@@ -327,7 +330,7 @@ void MainWindow::Refresh() {
             };
             ArrayBuffer<Draw> queue;
             queue.Push({tree.Root(), "", 0,
-                        std::ldexp(70.0, std::max(0, std::min(6, tree.Height()) - 2)), 0});
+                        std::ldexp(70.0, std::max(0, std::min(6, height) - 2)), 0});
             for (int i = 0; i < queue.Size(); ++i) {
                 const auto w = queue[i];
                 const double y = w.depth * 100;
@@ -353,7 +356,7 @@ void MainWindow::Refresh() {
                 text->setAcceptedMouseButtons(Qt::NoButton);
             }
         },
-        tree_);
+        showSecondary ? secondary_ : tree_);
     scene_->setSceneRect(scene_->itemsBoundingRect().adjusted(-40, -40, 40, 40));
     FitGraph();
 }

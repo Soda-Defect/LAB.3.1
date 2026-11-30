@@ -91,6 +91,54 @@ class UiTests : public QObject {
             QVERIFY(!output->toPlainText().contains("202"));
         }
     }
+    void SwitchTreeDisplay() {
+        MainWindow w;
+        w.show();
+        auto *displayed = w.findChild<QComboBox *>("displayedTreeCombo");
+        auto *scene = w.findChild<QGraphicsScene *>("treeScene");
+        auto *path = w.findChild<QLineEdit *>("pathInput");
+        auto *secondary = w.findChild<QPlainTextEdit *>("secondaryInput");
+        auto *build = w.findChild<QPushButton *>("buildSecondaryButton");
+        QVERIFY(displayed && scene && path && secondary && build);
+        auto labels = [scene] {
+            QStringList result;
+            for (auto *item : scene->items())
+                if (auto *text = qgraphicsitem_cast<QGraphicsTextItem *>(item))
+                    result.append(text->toPlainText());
+            result.sort();
+            return result;
+        };
+        auto selectRoot = [scene] {
+            for (auto *item : scene->items()) {
+                if (item->data(0).toString() == "/") {
+                    item->setSelected(true);
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        QCOMPARE(displayed->currentIndex(), 0);
+        const auto primaryLabels = labels();
+        secondary->setPlainText("23 | 310\n57 | 720");
+        build->click();
+        QCOMPARE(labels(), primaryLabels);
+
+        displayed->setCurrentIndex(1);
+        const QStringList secondaryLabels{"310", "720"};
+        QCOMPARE(labels(), secondaryLabels);
+        path->setText("/L");
+        QVERIFY(selectRoot());
+        QCOMPARE(path->text(), QString("/L"));
+
+        secondary->clear();
+        build->click();
+        QCOMPARE(labels(), QStringList{"Пустое дерево"});
+        displayed->setCurrentIndex(0);
+        QCOMPARE(labels(), primaryLabels);
+        QVERIFY(selectRoot());
+        QCOMPARE(path->text(), QString("/"));
+    }
     void TypesModesAndRoundtrips() {
         MainWindow w;
         w.show();

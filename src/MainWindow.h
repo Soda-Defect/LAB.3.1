@@ -24,6 +24,7 @@ class MainWindow : public QMainWindow {
     QPlainTextEdit *input_, *secondaryInput_, *output_, *serialized_;
     QSpinBox *generateCount_, *minimum_, *maximum_, *seed_;
     QDoubleSpinBox *functionX_;
+    QComboBox *displayedTree_;
     QGraphicsView *view_;
     QGraphicsScene *scene_;
     QLabel *stats_, *typeHint_, *testSummary_, *benchSummary_;
