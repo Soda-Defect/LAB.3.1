@@ -2,7 +2,6 @@
 #define BINARYTREE_H
 
 #include <algorithm>
-#include <functional>
 #include <limits>
 #include <memory>
 #include <string>
@@ -16,8 +15,6 @@
 #include "TreeEnumerator.h"
 #include "TreeFormat.h"
 #include "ThreadedTree.h"
-#include "BinaryTreeAlgorithms.h"
-#include "BinaryTreeSerialization.h"
 
 template <class K, class T, class Compare = ValueLess<K>>
 class BinaryTree : public ICollection<K, T> {
@@ -655,50 +652,11 @@ class BinaryTree : public ICollection<K, T> {
     static BinaryTree FromParentList(const std::string &s, bool search = false,
                                      Compare compare = Compare{});
     ThreadedTree<K, T> Thread(TraversalOrder order = TraversalOrder::LKR) const {
-        const auto nodes = Nodes(order);
-        ThreadedTree<K, T> out;
-        out.nodes.Resize(count_);
-        out.order = order;
-        if (Empty())
-            return out;
-        out.first = 0;
-        out.last = count_ - 1;
-        struct Address {
-            const Node<K, T> *ptr = nullptr;
-            int index = -1;
-        };
-        DynamicArray<Address> sorted(count_);
-        for (int i = 0; i < count_; ++i)
-            sorted[i] = {nodes.At(i), i};
-        const std::less<const Node<K, T> *> before;
-        std::sort(&sorted[0], &sorted[0] + count_,
-                  [&](const Address &a, const Address &b) { return before(a.ptr, b.ptr); });
-        auto indexOf = [&](const Node<K, T> *p) {
-            if (!p)
-                return -1;
-            int l = 0, r = count_;
-            while (l < r) {
-                int mid = l + (r - l) / 2;
-                if (before(sorted.At(mid).ptr, p))
-                    l = mid + 1;
-                else
-                    r = mid;
-            }
-            return sorted.At(l).index;
-        };
-        for (int i = 0; i < count_; ++i) {
-            auto &link = out.nodes[i];
-            link.key = nodes.At(i)->key;
-            link.value = nodes.At(i)->value;
-            link.previous = i - 1;
-            link.next = i + 1 < count_ ? i + 1 : -1;
-            link.leftIsThread = !nodes.At(i)->left;
-            link.rightIsThread = !nodes.At(i)->right;
-            link.left = link.leftIsThread ? link.previous : indexOf(nodes.At(i)->left.Get());
-            link.right = link.rightIsThread ? link.next : indexOf(nodes.At(i)->right.Get());
-        }
-        return out;
+        return ThreadedTree<K, T>::FromNodes(Nodes(order), order);
     }
 };
+
+#include "BinaryTreeAlgorithms.h"
+#include "BinaryTreeSerialization.h"
 
 #endif
