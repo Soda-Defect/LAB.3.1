@@ -2,9 +2,9 @@
 #define TREEINTERFACES_H
 
 #include <string>
-#include "UnqPtr.h"
-#include "Exceptions.h"
-#include "DomainTypes.h"
+#include "smart_pointer/UnqPtr.h"
+#include "common/Exceptions.h"
+#include "domain/DomainTypes.h"
 
 enum class TraversalOrder { KLR, KRL, LRK, LKR, RLK, RKL };
 inline std::string OrderTokens(TraversalOrder o) {

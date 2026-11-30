@@ -4,7 +4,7 @@
 #include <QWidget>
 #include <QPainter>
 #include <QPainterPath>
-#include "Benchmark.h"
+#include "benchmark/Benchmark.h"
 
 class BenchmarkChart : public QWidget {
     ArrayBuffer<BenchmarkRow> rows_;

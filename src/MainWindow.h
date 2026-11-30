@@ -4,7 +4,7 @@
 #include <QMainWindow>
 #include <atomic>
 #include "UiDomain.h"
-#include "Benchmark.h"
+#include "benchmark/Benchmark.h"
 #include "TestRunner.h"
 class QComboBox;
 class QLineEdit;

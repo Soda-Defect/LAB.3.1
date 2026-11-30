@@ -7,8 +7,8 @@
 #include <string>
 #include <type_traits>
 #include <utility>
-#include "ArrayBuffer.h"
-#include "DomainTypes.h"
+#include "containers/ArrayBuffer.h"
+#include "domain/DomainTypes.h"
 #include "TreeInterfaces.h"
 
 #include "Node.h"

@@ -1,6 +1,6 @@
 #include "TestRunner.h"
-#include "BinaryTree.h"
-#include "ShrdPtr.h"
+#include "binarytree/BinaryTree.h"
+#include "smart_pointer/ShrdPtr.h"
 #include <chrono>
 #include <random>
 

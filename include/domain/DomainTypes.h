@@ -7,7 +7,7 @@
 #include <limits>
 #include <sstream>
 #include <tuple>
-#include "Exceptions.h"
+#include "common/Exceptions.h"
 
 struct Student {
     int id = 0;

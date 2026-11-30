@@ -4,7 +4,7 @@
 #include <atomic>
 #include <chrono>
 #include <functional>
-#include "BinaryTree.h"
+#include "binarytree/BinaryTree.h"
 struct BenchmarkRow {
     int count = 0;
     double build = 0, find = 0, reduce = 0, map = 0, where = 0, balance = 0;

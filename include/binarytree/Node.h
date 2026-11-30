@@ -1,7 +1,7 @@
 #ifndef NODE_H
 #define NODE_H
 
-#include "UnqPtr.h"
+#include "smart_pointer/UnqPtr.h"
 
 template <class K, class V> struct Node {
     K key;

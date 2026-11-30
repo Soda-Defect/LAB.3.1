@@ -3,7 +3,7 @@
 
 #include <algorithm>
 #include <functional>
-#include "DynamicArray.h"
+#include "containers/DynamicArray.h"
 #include "Node.h"
 #include "TreeInterfaces.h"
 

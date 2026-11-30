@@ -3,7 +3,7 @@
 
 #include <variant>
 #include <random>
-#include "BinaryTree.h"
+#include "binarytree/BinaryTree.h"
 using TreeVariant =
     std::variant<BinaryTree<int, int>, BinaryTree<int, double>, BinaryTree<int, std::complex<double>>,
                  BinaryTree<int, std::string>, BinaryTree<int, FunctionValue>, BinaryTree<int, Student>,

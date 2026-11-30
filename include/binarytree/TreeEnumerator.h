@@ -1,7 +1,7 @@
 #ifndef TREEENUMERATOR_H
 #define TREEENUMERATOR_H
 
-#include "DynamicArray.h"
+#include "containers/DynamicArray.h"
 #include "TreeInterfaces.h"
 
 template <class T> class TreeEnumerator : public IEnumerator<T> {

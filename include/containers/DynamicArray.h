@@ -5,7 +5,7 @@
 #include <exception>
 #include <iostream>
 #include <string>
-#include "Exceptions.h"
+#include "common/Exceptions.h"
 
 template<class T>
 class DynamicArray{
