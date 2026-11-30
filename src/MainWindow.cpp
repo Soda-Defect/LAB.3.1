@@ -309,7 +309,7 @@ void MainWindow::Refresh() {
     std::visit(
         [&](const auto &tree) {
             using Tree = std::decay_t<decltype(tree)>;
-            using T = typename Tree::ValueType;
+            using T = std::decay_t<decltype(tree.Root()->value)>;
             const int height = tree.Height();
             stats_->setText(QString("A: %1 узлов    |    B: %2 узлов    |    Высота %3: %4    |    %5")
                                 .arg(std::get<Tree>(tree_).Count())
