@@ -36,7 +36,7 @@ class MainWindow : public QMainWindow {
     BenchmarkChart *chart_;
     QThread *worker_ = nullptr;
     std::atomic_bool cancelled_{false};
-    ArrayBuffer<BenchmarkRow> benchmarks_;
+    DynamicArray<BenchmarkRow> benchmarks_;
     int passed_ = 0, failed_ = 0;
     void BuildUi();
     void ResetType();

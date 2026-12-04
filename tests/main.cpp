@@ -16,7 +16,7 @@ int main() {
         if (!r.passed)
             ++failed;
     });
-    std::cout << "Пройдено: " << results.Size() - failed << " из " << results.Size()
+    std::cout << "Пройдено: " << results.GetSize() - failed << " из " << results.GetSize()
               << "; ошибок: " << failed << '\n';
     return failed ? 1 : 0;
 }

@@ -51,10 +51,10 @@ std::string BinaryTree<K, T, Compare>::ToString(const std::string &format) const
         char kind = 'N';
         char ch = 0;
     };
-    ArrayBuffer<Task> stack;
-    stack.Push({root_.Get(), 'N', 0});
-    while (!stack.Empty()) {
-        const auto t = stack.Pop();
+    LinkedList<Task> stack;
+    stack.push_back({root_.Get(), 'N', 0});
+    while (!stack.IsEmpty()) {
+        const auto t = stack.pop_back();
         if (t.kind == 'C') {
             result += t.ch;
             continue;
@@ -69,12 +69,12 @@ std::string BinaryTree<K, T, Compare>::ToString(const std::string &format) const
             continue;
         }
         for (int i = 2; i >= 0; --i) {
-            stack.Push({nullptr, 'C', f.close[i]});
+            stack.push_back({nullptr, 'C', f.close[i]});
             if (f.token[i] == 'K')
-                stack.Push({t.n, 'V', 0});
+                stack.push_back({t.n, 'V', 0});
             else
-                stack.Push({f.token[i] == 'L' ? t.n->left.Get() : t.n->right.Get(), 'N', 0});
-            stack.Push({nullptr, 'C', f.open[i]});
+                stack.push_back({f.token[i] == 'L' ? t.n->left.Get() : t.n->right.Get(), 'N', 0});
+            stack.push_back({nullptr, 'C', f.open[i]});
         }
     }
     return result;
@@ -96,11 +96,11 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(
         char kind = 'N';
         char ch = 0;
     };
-    ArrayBuffer<Task> stack;
-    stack.Push({&tree.root_, nullptr, 'N', 0});
+    LinkedList<Task> stack;
+    stack.push_back({&tree.root_, nullptr, 'N', 0});
     std::size_t pos = 0;
-    while (!stack.Empty()) {
-        const auto t = stack.Pop();
+    while (!stack.IsEmpty()) {
+        const auto t = stack.pop_back();
         if (t.kind == 'C') {
             Expect(s, pos, t.ch);
             continue;
@@ -122,12 +122,12 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(
         ++tree.count_;
         auto *n = t.slot->Get();
         for (int i = 2; i >= 0; --i) {
-            stack.Push({nullptr, nullptr, 'C', f.close[i]});
+            stack.push_back({nullptr, nullptr, 'C', f.close[i]});
             if (f.token[i] == 'K')
-                stack.Push({nullptr, n, 'V', 0});
+                stack.push_back({nullptr, n, 'V', 0});
             else
-                stack.Push({f.token[i] == 'L' ? &n->left : &n->right, nullptr, 'N', 0});
-            stack.Push({nullptr, nullptr, 'C', f.open[i]});
+                stack.push_back({f.token[i] == 'L' ? &n->left : &n->right, nullptr, 'N', 0});
+            stack.push_back({nullptr, nullptr, 'C', f.open[i]});
         }
     }
     if (pos != s.size())

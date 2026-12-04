@@ -9,11 +9,11 @@ struct BenchmarkRow {
     int count = 0;
     double build = 0, find = 0, reduce = 0, map = 0, where = 0, balance = 0;
 };
-inline ArrayBuffer<BenchmarkRow>
+inline DynamicArray<BenchmarkRow>
 RunBenchmark(const DynamicArray<int> &sizes,
              const std::function<void(const BenchmarkRow &)> &progress = {},
              const std::atomic_bool *cancel = nullptr) {
-    ArrayBuffer<BenchmarkRow> rows;
+    DynamicArray<BenchmarkRow> rows;
     for (int j = 0; j < sizes.GetSize(); ++j) {
         if (cancel && cancel->load())
             break;
@@ -67,16 +67,16 @@ RunBenchmark(const DynamicArray<int> &sizes,
         if (cancel && cancel->load())
             break;
         row.balance = time([&] { tree.Balance(); });
-        rows.Push(row);
+        rows.push_back(row);
         if (progress)
             progress(row);
     }
     return rows;
 }
-inline std::string BenchmarkCsv(const ArrayBuffer<BenchmarkRow> &rows) {
+inline std::string BenchmarkCsv(const DynamicArray<BenchmarkRow> &rows) {
     std::ostringstream out;
     out << "count,build_ms,find_ms,reduce_ms,map_ms,where_ms,balance_ms\n" << std::setprecision(9);
-    for (int i = 0; i < rows.Size(); ++i) {
+    for (int i = 0; i < rows.GetSize(); ++i) {
         const auto &r = rows[i];
         out << r.count << ',' << r.build << ',' << r.find << ',' << r.reduce << ',' << r.map << ','
             << r.where << ',' << r.balance << '\n';

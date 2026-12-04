@@ -1,5 +1,6 @@
 #include "TestRunner.h"
 #include "binarytree/BinaryTree.h"
+#include "containers/LinkedList.h"
 #include "smart_pointer/ShrdPtr.h"
 #include <chrono>
 #include <random>
@@ -76,9 +77,9 @@ template <class T> void TypeRoundtrip(const T &a, const T &b) {
 }
 
 }
-ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)> &progress,
+DynamicArray<TestResult> RunAllTests(const std::function<void(const TestResult &)> &progress,
                                     const std::atomic_bool *cancel) {
-    ArrayBuffer<TestResult> results;
+    DynamicArray<TestResult> results;
     auto test = [&](const std::string &name, const std::function<void()> &action) {
         if (cancel && cancel->load())
             return;
@@ -97,7 +98,7 @@ ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)
         r.milliseconds =
             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
                 .count();
-        results.Push(r);
+        results.push_back(r);
         if (progress)
             progress(r);
     };
@@ -418,12 +419,29 @@ ArrayBuffer<TestResult> RunAllTests(const std::function<void(const TestResult &)
         DynamicArray<int> a(3);
         Throws<IndexOutOFBoundsException>([&] { a.At(3); });
         Throws<SizeException>([] { DynamicArray<int> b(-1); });
-        ArrayBuffer<int> s;
+        DynamicArray<int> values;
+        values.Reserve(16);
+        Check(values.GetSize() == 0 && values.is_empty());
+        Throws<IndexOutOFBoundsException>([&] { values.At(0); });
         for (int i = 0; i < 10000; ++i)
-            s.Push(i);
+            values.push_back(i);
+        Check(values.GetSize() == 10000);
         for (int i = 9999; i >= 0; --i)
-            Check(s.Pop() == i);
-        Throws<IndexOutOFBoundsException>([&] { s.Pop(); });
+            Check(values.pop_back() == i);
+        Throws<IndexOutOFBoundsException>([&] { values.pop_back(); });
+    });
+    test("Стек на двусвязном списке", [] {
+        LinkedList<int> stack;
+        for (int i = 0; i < 10000; ++i)
+            stack.push_back(i);
+        for (int i = 9999; i >= 0; --i)
+            Check(stack.pop_back() == i);
+        Check(stack.IsEmpty());
+        Throws<IndexOutOFBoundsException>([&] { stack.pop_back(); });
+        stack.push_back(1);
+        Check(stack.pop_back() == 1 && stack.IsEmpty());
+        for (int i = 0; i < 10000; ++i)
+            stack.push_back(i);
     });
     test("Владение памятью через прикреплённые умные указатели", [] {
         auto a = make_unq<int>(7);

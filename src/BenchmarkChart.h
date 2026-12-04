@@ -7,13 +7,13 @@
 #include "benchmark/Benchmark.h"
 
 class BenchmarkChart : public QWidget {
-    ArrayBuffer<BenchmarkRow> rows_;
+    DynamicArray<BenchmarkRow> rows_;
 
   public:
     explicit BenchmarkChart(QWidget *p = nullptr) : QWidget(p) {
         setMinimumHeight(280);
     }
-    void SetRows(const ArrayBuffer<BenchmarkRow> &r) {
+    void SetRows(const DynamicArray<BenchmarkRow> &r) {
         rows_ = r;
         update();
     }
@@ -23,7 +23,7 @@ class BenchmarkChart : public QWidget {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         p.fillRect(rect(), QColor("#ffffff"));
-        if (rows_.Empty()) {
+        if (rows_.is_empty()) {
             p.drawText(rect(), Qt::AlignCenter,
                        "После запуска здесь появится график времени от числа узлов");
             return;
@@ -40,7 +40,7 @@ class BenchmarkChart : public QWidget {
         }
         const QRectF box(75, 65, width() - 105, height() - 110);
         double maxY = 0.001, minX = 100, maxX = 0;
-        for (int i = 0; i < rows_.Size(); ++i) {
+        for (int i = 0; i < rows_.GetSize(); ++i) {
             const auto &r = rows_[i];
             minX = std::min(minX, std::log10(r.count));
             maxX = std::max(maxX, std::log10(r.count));
@@ -67,7 +67,7 @@ class BenchmarkChart : public QWidget {
                    "Число узлов (логарифмическая шкала)");
         for (int series = 0; series < 6; ++series) {
             QPainterPath path;
-            for (int i = 0; i < rows_.Size(); ++i) {
+            for (int i = 0; i < rows_.GetSize(); ++i) {
                 const auto &r = rows_[i];
                 double values[] = {r.build, r.find, r.reduce, r.map, r.where, r.balance};
                 QPointF point(box.left() +

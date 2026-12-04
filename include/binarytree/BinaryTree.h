@@ -7,7 +7,8 @@
 #include <string>
 #include <type_traits>
 #include <utility>
-#include "containers/ArrayBuffer.h"
+#include "containers/DynamicArray.h"
+#include "containers/LinkedList.h"
 #include "domain/DomainTypes.h"
 #include "TreeInterfaces.h"
 
@@ -79,16 +80,16 @@ class BinaryTree : public ICollection<K, T> {
     static int NodeCount(const Node<K, T> *root) {
         if (!root)
             return 0;
-        ArrayBuffer<const Node<K, T> *> stack;
-        stack.Push(root);
+        LinkedList<const Node<K, T> *> stack;
+        stack.push_back(root);
         int count = 0;
-        while (!stack.Empty()) {
-            const auto *n = stack.Pop();
+        while (!stack.IsEmpty()) {
+            const auto *n = stack.pop_back();
             ++count;
             if (n->left)
-                stack.Push(n->left.Get());
+                stack.push_back(n->left.Get());
             if (n->right)
-                stack.Push(n->right.Get());
+                stack.push_back(n->right.Get());
         }
         return count;
     }
@@ -111,10 +112,10 @@ class BinaryTree : public ICollection<K, T> {
             const Node<K, T> *a = nullptr;
             const Node<K, T> *b = nullptr;
         };
-        ArrayBuffer<Pair> stack;
-        stack.Push({a, b});
-        while (!stack.Empty()) {
-            const auto p = stack.Pop();
+        LinkedList<Pair> stack;
+        stack.push_back({a, b});
+        while (!stack.IsEmpty()) {
+            const auto p = stack.pop_back();
             if (!p.a || !p.b) {
                 if (p.a != p.b)
                     return false;
@@ -122,8 +123,8 @@ class BinaryTree : public ICollection<K, T> {
             }
             if (!(p.a->key == p.b->key) || !(p.a->value == p.b->value))
                 return false;
-            stack.Push({p.a->left.Get(), p.b->left.Get()});
-            stack.Push({p.a->right.Get(), p.b->right.Get()});
+            stack.push_back({p.a->left.Get(), p.b->left.Get()});
+            stack.push_back({p.a->right.Get(), p.b->right.Get()});
         }
         return true;
     }
@@ -148,17 +149,17 @@ class BinaryTree : public ICollection<K, T> {
             const Node<K, T> *source = nullptr;
             UnqPtr<Node<K, T>> *target = nullptr;
         };
-        ArrayBuffer<Work> stack;
+        LinkedList<Work> stack;
         if (other.root_)
-            stack.Push({other.root_.Get(), &temporary.root_});
-        while (!stack.Empty()) {
-            auto w = stack.Pop();
+            stack.push_back({other.root_.Get(), &temporary.root_});
+        while (!stack.IsEmpty()) {
+            auto w = stack.pop_back();
             *w.target = make_unq<Node<K, T>>(w.source->key, w.source->value);
             ++temporary.count_;
             if (w.source->left)
-                stack.Push({w.source->left.Get(), &(*w.target)->left});
+                stack.push_back({w.source->left.Get(), &(*w.target)->left});
             if (w.source->right)
-                stack.Push({w.source->right.Get(), &(*w.target)->right});
+                stack.push_back({w.source->right.Get(), &(*w.target)->right});
         }
         Swap(temporary);
     }
@@ -279,9 +280,9 @@ class BinaryTree : public ICollection<K, T> {
         } else if (!root_)
             root_ = make_unq<Node<K, T>>(key, value);
         else {
-            ArrayBuffer<Node<K, T> *> queue;
-            queue.Push(root_.Get());
-            for (int i = 0; i < queue.Size(); ++i) {
+            DynamicArray<Node<K, T> *> queue;
+            queue.push_back(root_.Get());
+            for (int i = 0; i < queue.GetSize(); ++i) {
                 auto *n = queue[i];
                 if (!n->left) {
                     n->left = make_unq<Node<K, T>>(key, value);
@@ -291,8 +292,8 @@ class BinaryTree : public ICollection<K, T> {
                     n->right = make_unq<Node<K, T>>(key, value);
                     break;
                 }
-                queue.Push(n->left.Get());
-                queue.Push(n->right.Get());
+                queue.push_back(n->left.Get());
+                queue.push_back(n->right.Get());
             }
         }
         ++count_;
@@ -303,20 +304,20 @@ class BinaryTree : public ICollection<K, T> {
             return result;
         const std::string tokens = OrderTokens(order);
         int out = 0;
-        ArrayBuffer<VisitFrame> stack;
-        stack.Push({root_.Get(), 0});
-        while (!stack.Empty()) {
-            auto f = stack.Pop();
+        LinkedList<VisitFrame> stack;
+        stack.push_back({root_.Get(), 0});
+        while (!stack.IsEmpty()) {
+            auto f = stack.pop_back();
             if (f.stage == 3)
                 continue;
-            stack.Push({f.node, f.stage + 1});
+            stack.push_back({f.node, f.stage + 1});
             const char token = tokens[static_cast<std::size_t>(f.stage)];
             if (token == 'K')
                 result[out++] = f.node;
             else {
                 const auto *child = token == 'L' ? f.node->left.Get() : f.node->right.Get();
                 if (child)
-                    stack.Push({child, 0});
+                    stack.push_back({child, 0});
             }
         }
         return result;
@@ -407,17 +408,17 @@ class BinaryTree : public ICollection<K, T> {
             }
             return nullptr;
         }
-        ArrayBuffer<const Node<K, T> *> stack;
+        LinkedList<const Node<K, T> *> stack;
         if (root_)
-            stack.Push(root_.Get());
-        while (!stack.Empty()) {
-            const auto *node = stack.Pop();
+            stack.push_back(root_.Get());
+        while (!stack.IsEmpty()) {
+            const auto *node = stack.pop_back();
             if (EqualKey(node->key, key))
                 return node;
             if (node->right)
-                stack.Push(node->right.Get());
+                stack.push_back(node->right.Get());
             if (node->left)
-                stack.Push(node->left.Get());
+                stack.push_back(node->left.Get());
         }
         return nullptr;
     }
@@ -449,27 +450,27 @@ class BinaryTree : public ICollection<K, T> {
             }
             throw PathException("Ключ не найден");
         }
-        ArrayBuffer<VisitFrame> stack;
+        LinkedList<VisitFrame> stack;
         if (root_)
-            stack.Push({root_.Get(), 0});
+            stack.push_back({root_.Get(), 0});
         std::string path;
-        while (!stack.Empty()) {
-            auto frame = stack.Pop();
+        while (!stack.IsEmpty()) {
+            auto frame = stack.pop_back();
             if (frame.stage == 0) {
                 if (EqualKey(frame.node->key, key))
                     return path;
-                stack.Push({frame.node, 1});
+                stack.push_back({frame.node, 1});
                 if (frame.node->left) {
                     path += 'L';
-                    stack.Push({frame.node->left.Get(), 0});
+                    stack.push_back({frame.node->left.Get(), 0});
                 }
             } else if (frame.stage == 1) {
                 if (frame.node->left)
                     path.pop_back();
-                stack.Push({frame.node, 2});
+                stack.push_back({frame.node, 2});
                 if (frame.node->right) {
                     path += 'R';
-                    stack.Push({frame.node->right.Get(), 0});
+                    stack.push_back({frame.node->right.Get(), 0});
                 }
             } else if (frame.node->right)
                 path.pop_back();
@@ -504,21 +505,21 @@ class BinaryTree : public ICollection<K, T> {
             const auto *target = FindNode(key);
             if (!target)
                 return false;
-            ArrayBuffer<UnqPtr<Node<K, T>> *> queue;
-            queue.Push(&root_);
+            DynamicArray<UnqPtr<Node<K, T>> *> queue;
+            queue.push_back(&root_);
             UnqPtr<Node<K, T>> *found = nullptr;
-            for (int i = 0; i < queue.Size(); ++i) {
+            for (int i = 0; i < queue.GetSize(); ++i) {
                 auto *n = queue[i]->Get();
                 if (n == target)
                     found = queue[i];
                 if (n->left)
-                    queue.Push(&n->left);
+                    queue.push_back(&n->left);
                 if (n->right)
-                    queue.Push(&n->right);
+                    queue.push_back(&n->right);
             }
             if (!found)
                 return false;
-            auto *last = queue[queue.Size() - 1];
+            auto *last = queue[queue.GetSize() - 1];
             if (found == last)
                 last->Reset();
             else {
@@ -548,16 +549,16 @@ class BinaryTree : public ICollection<K, T> {
             const Node<K, T> *src = nullptr;
             UnqPtr<Node<K, T>> *dst = nullptr;
         };
-        ArrayBuffer<Work> stack;
-        stack.Push({&node, &result.root_});
-        while (!stack.Empty()) {
-            const auto w = stack.Pop();
+        LinkedList<Work> stack;
+        stack.push_back({&node, &result.root_});
+        while (!stack.IsEmpty()) {
+            const auto w = stack.pop_back();
             *w.dst = make_unq<Node<K, T>>(w.src->key, w.src->value);
             ++result.count_;
             if (w.src->right)
-                stack.Push({w.src->right.Get(), &(*w.dst)->right});
+                stack.push_back({w.src->right.Get(), &(*w.dst)->right});
             if (w.src->left)
-                stack.Push({w.src->left.Get(), &(*w.dst)->left});
+                stack.push_back({w.src->left.Get(), &(*w.dst)->left});
         }
         return result;
     }
@@ -593,16 +594,16 @@ class BinaryTree : public ICollection<K, T> {
             const Node<K, T> *n = nullptr;
             int depth = 0;
         };
-        ArrayBuffer<Work> stack;
-        stack.Push({root_.Get(), 1});
+        LinkedList<Work> stack;
+        stack.push_back({root_.Get(), 1});
         int h = 0;
-        while (!stack.Empty()) {
-            auto w = stack.Pop();
+        while (!stack.IsEmpty()) {
+            auto w = stack.pop_back();
             h = std::max(h, w.depth);
             if (w.n->left)
-                stack.Push({w.n->left.Get(), w.depth + 1});
+                stack.push_back({w.n->left.Get(), w.depth + 1});
             if (w.n->right)
-                stack.Push({w.n->right.Get(), w.depth + 1});
+                stack.push_back({w.n->right.Get(), w.depth + 1});
         }
         return h;
     }

@@ -39,7 +39,7 @@ QString EntriesText(const DynamicArray<KeyValue<K, T>> &entries, int limit = 200
     return out;
 }
 template <class T> DynamicArray<KeyValue<int, T>> ParseEntries(const QString &text) {
-    ArrayBuffer<KeyValue<int, T>> result;
+    DynamicArray<KeyValue<int, T>> result;
     const auto lines = text.split('\n');
     for (int i = 0; i < lines.size(); ++i) {
         const auto &line = lines.at(i);
@@ -55,9 +55,9 @@ template <class T> DynamicArray<KeyValue<int, T>> ParseEntries(const QString &te
             payload.remove(0, 1);
         if constexpr (!std::is_same_v<T, std::string>)
             payload = payload.trimmed();
-        result.Push({key, ValueCodec<T>::Decode(S(payload))});
+        result.push_back({key, ValueCodec<T>::Decode(S(payload))});
     }
-    return result.ToArray();
+    return result;
 }
 }
 

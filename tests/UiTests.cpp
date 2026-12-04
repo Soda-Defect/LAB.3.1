@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "TestRunner.h"
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QGraphicsScene>
@@ -339,6 +340,8 @@ class UiTests : public QObject {
         QVERIFY(stats->text().contains("A: 0 узлов"));
     }
     void TestsStartThroughButton() {
+        const int expectedTests = RunAllTests().GetSize();
+        QVERIFY(expectedTests > 0);
         MainWindow w;
         w.show();
         w.findChild<QTabWidget *>("tabs")->setCurrentIndex(2);
@@ -346,7 +349,7 @@ class UiTests : public QObject {
         QVERIFY(w.IsBusy());
         QTRY_VERIFY_WITH_TIMEOUT(!w.IsBusy(), 120000);
         QCOMPARE(w.FailedTests(), 0);
-        QCOMPARE(w.PassedTests(), 73);
+        QCOMPARE(w.PassedTests(), expectedTests);
         QCOMPARE(w.findChild<QTableWidget *>("testTable")->rowCount(), w.PassedTests());
         QVERIFY(w.findChild<QLabel *>("testSummary")->text().contains("Завершено"));
         auto *table = w.findChild<QTableWidget *>("testTable");

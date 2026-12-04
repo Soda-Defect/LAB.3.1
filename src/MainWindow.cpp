@@ -328,10 +328,10 @@ void MainWindow::Refresh() {
                 double offset = 0;
                 int depth = 0;
             };
-            ArrayBuffer<Draw> queue;
-            queue.Push({tree.Root(), "", 0,
-                        std::ldexp(70.0, std::max(0, std::min(6, height) - 2)), 0});
-            for (int i = 0; i < queue.Size(); ++i) {
+            DynamicArray<Draw> queue;
+            queue.push_back(
+                {tree.Root(), "", 0, std::ldexp(70.0, std::max(0, std::min(6, height) - 2)), 0});
+            for (int i = 0; i < queue.GetSize(); ++i) {
                 const auto w = queue[i];
                 const double y = w.depth * 100;
                 for (int side = 0; side < 2; ++side) {
@@ -339,7 +339,7 @@ void MainWindow::Refresh() {
                     if (child && w.depth < 5) {
                         double x = w.x + (side ? w.offset : -w.offset);
                         scene_->addLine(w.x, y + 20, x, y + 92, QPen(QColor("#94a3b8"), 2));
-                        queue.Push(
+                        queue.push_back(
                             {child, w.path + (side ? "R" : "L"), x, w.offset / 2, w.depth + 1});
                     }
                 }
@@ -481,24 +481,24 @@ void MainWindow::StartTests() {
 void MainWindow::StartBenchmark() {
     if (worker_)
         return;
-    ArrayBuffer<int> parsed;
+    DynamicArray<int> parsed;
     for (const auto &token : sizes_->text().split(',')) {
         int n = ValueCodec<int>::Decode(S(token.trimmed()));
         if (n < 1 || n > 100000000)
             throw SizeException("Размер должен быть от 1 до 100 000 000");
-        parsed.Push(n);
+        parsed.push_back(n);
     }
-    if (parsed.Empty())
+    if (parsed.is_empty())
         throw SizeException("Укажите хотя бы один размер");
     cancelled_ = false;
-    benchmarks_.Clear();
+    benchmarks_.clear();
     chart_->SetRows(benchmarks_);
     benchTable_->setRowCount(0);
     runTests_->setEnabled(false);
     runBenchmark_->setEnabled(false);
     cancelButton_->setEnabled(true);
     benchSummary_->setText("Выполняются замеры…");
-    const auto sizes = parsed.ToArray();
+    const auto sizes = std::move(parsed);
     worker_ = QThread::create([this, sizes] {
         try {
             RunBenchmark(
@@ -507,7 +507,7 @@ void MainWindow::StartBenchmark() {
                     QMetaObject::invokeMethod(
                         this,
                         [this, r] {
-                            benchmarks_.Push(r);
+                            benchmarks_.push_back(r);
                             chart_->SetRows(benchmarks_);
                             int i = benchTable_->rowCount();
                             benchTable_->insertRow(i);
