@@ -8,6 +8,7 @@
 #include <sstream>
 #include <tuple>
 #include "common/Exceptions.h"
+#include "common/KeyValue.h"
 
 struct Student {
     int id = 0;
@@ -163,13 +164,6 @@ template <> struct ValueCodec<std::complex<double>> {
     }
 };
 
-template <class K, class V> struct KeyValue {
-    K key{};
-    V value{};
-    bool operator==(const KeyValue &other) const {
-        return key == other.key && value == other.value;
-    }
-};
 template <class K, class V> struct ValueCodec<KeyValue<K, V>> {
     static std::string Encode(const KeyValue<K, V> &entry) {
         const auto key = ValueCodec<K>::Encode(entry.key);

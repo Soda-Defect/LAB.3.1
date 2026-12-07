@@ -1,7 +1,7 @@
 #ifndef TREEFORMAT_H
 #define TREEFORMAT_H
 
-#include "TreeInterfaces.h"
+#include "TraversalOrder.h"
 
 struct TreeFormat {
     char open[3]{}, token[3]{}, close[3]{};

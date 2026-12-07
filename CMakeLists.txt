@@ -18,7 +18,15 @@ else()
     target_link_options(tree_core INTERFACE -fsanitize=address,undefined)
   endif()
 endif()
-add_library(tree_test_runner STATIC tests/TestRunner.cpp)
+add_library(tree_test_runner STATIC
+  tests/TestRunner.cpp
+  tests/TreeOperationsTests.cpp
+  tests/SearchTreeTests.cpp
+  tests/TraversalTests.cpp
+  tests/SerializationTests.cpp
+  tests/StorageTests.cpp
+  tests/StressTests.cpp
+)
 target_include_directories(tree_test_runner PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 target_link_libraries(tree_test_runner PUBLIC tree_core)
 add_executable(tree_tests tests/main.cpp)

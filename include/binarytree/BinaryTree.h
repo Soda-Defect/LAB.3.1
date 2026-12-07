@@ -10,7 +10,8 @@
 #include "containers/DynamicArray.h"
 #include "containers/LinkedList.h"
 #include "domain/DomainTypes.h"
-#include "TreeInterfaces.h"
+#include "containers/ICollection.h"
+#include "TraversalOrder.h"
 
 #include "Node.h"
 #include "TreeEnumerator.h"
@@ -638,8 +639,10 @@ class BinaryTree : public ICollection<K, T> {
             values[count_ + i] = b.At(i);
         return FromLevelOrder(values, search_, less_);
     }
-    UnqPtr<IEnumerator<Entry>>
-    GetEnumerator(TraversalOrder order = TraversalOrder::KLR) const override {
+    UnqPtr<IEnumerator<Entry>> GetEnumerator() const override {
+        return GetEnumerator(TraversalOrder::KLR);
+    }
+    UnqPtr<IEnumerator<Entry>> GetEnumerator(TraversalOrder order) const {
         return make_unq<TreeEnumerator<Entry>>(Entries(order));
     }
 

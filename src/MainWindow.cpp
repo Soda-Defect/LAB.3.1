@@ -259,22 +259,8 @@ void MainWindow::Apply() {
                 tree.Balance();
                 break;
             case 15: {
-                auto threaded = tree.Thread(Order());
-                message = "Прошивка " + order_->currentText() +
-                          "\nИндекс | значение | left (нить?) | right (нить?) | prev | next\n";
-                for (int i = 0; i < qMin(threaded.nodes.GetSize(), 200); ++i) {
-                    const auto &link = threaded.nodes.At(i);
-                    message += QString("%1 | %2 | %3 (%4) | %5 (%6) | %7 | %8\n")
-                                   .arg(i)
-                                   .arg(Q(ValueCodec<T>::Encode(link.value)))
-                                   .arg(link.left)
-                                   .arg(link.leftIsThread ? "да" : "нет")
-                                   .arg(link.right)
-                                   .arg(link.rightIsThread ? "да" : "нет")
-                                   .arg(link.previous)
-                                   .arg(link.next);
-                }
-                message += "Обход по нитям:\n" + ValuesText(threaded.Values());
+                const auto threaded = tree.Thread(Order());
+                message = "Прошивка " + order_->currentText() + "\n" + ThreadedWalkText(threaded);
                 break;
             }
             case 16: {

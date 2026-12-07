@@ -2,7 +2,9 @@
 #define TREEENUMERATOR_H
 
 #include "containers/DynamicArray.h"
-#include "TreeInterfaces.h"
+#include <utility>
+#include "common/Exceptions.h"
+#include "containers/IEnumerator.h"
 
 template <class T> class TreeEnumerator : public IEnumerator<T> {
     DynamicArray<T> values_;

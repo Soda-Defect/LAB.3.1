@@ -215,6 +215,9 @@ class UiTests : public QObject {
         actions->setCurrentIndex(15);
         apply->click();
         QVERIFY(output->toPlainText().contains("Обход по нитям"));
+        QVERIFY(output->toPlainText().contains("Посещаем"));
+        QVERIFY(output->toPlainText().contains("правая нить"));
+        QVERIFY(output->toPlainText().contains("Обход завершён"));
         auto *serialized = w.findChild<QPlainTextEdit *>("serializedText");
         serialized->setPlainText("broken");
         w.findChild<QPushButton *>("deserializeButton")->click();
