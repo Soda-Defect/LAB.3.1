@@ -37,6 +37,10 @@ add_executable(tree_tests
   tests/StressTests.cpp
 )
 target_link_libraries(tree_tests PRIVATE tree_core GTest::gtest)
+file(GENERATE
+  OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/tree-tests-$<CONFIG>.txt"
+  CONTENT "$<TARGET_FILE:tree_tests>\n"
+)
 enable_testing()
 include(GoogleTest)
 gtest_discover_tests(tree_tests)

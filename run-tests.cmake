@@ -1,12 +1,12 @@
 cmake_minimum_required(VERSION 3.16)
 
 set(source_dir "${CMAKE_CURRENT_LIST_DIR}")
-set(build_dir "${source_dir}/build-cli-tests")
+set(build_dir "${source_dir}/build")
 if(CMAKE_HOST_WIN32 AND NOT DEFINED TEST_GENERATOR)
   set(TEST_GENERATOR "MinGW Makefiles")
 endif()
 if(TEST_GENERATOR STREQUAL "MinGW Makefiles")
-  set(build_dir "${source_dir}/build-cli-tests-mingw")
+  set(build_dir "${source_dir}/build")
 endif()
 set(build_stamp "${build_dir}/tree_tests.built")
 set(config Release)
@@ -39,12 +39,23 @@ if(TEST_GENERATOR STREQUAL "MinGW Makefiles")
 endif()
 
 if(NOT BUILD_ONLY)
-  if(NOT EXISTS "${build_stamp}")
-    message(FATAL_ERROR "Build tree_tests first: cmake -DBUILD_ONLY=ON -P run-tests.cmake")
+  set(test_path_file "${build_dir}/tree-tests-${config}.txt")
+  if(NOT EXISTS "${build_stamp}" OR NOT EXISTS "${test_path_file}")
+    message(FATAL_ERROR "Сначала соберите тесты командой cmake -DBUILD_ONLY=ON -P run-tests.cmake")
   endif()
-  run_step("Running tests" "${build_dir}"
-    "${CMAKE_CTEST_COMMAND}" -C "${config}" --output-on-failure
+  file(STRINGS "${test_path_file}" test_executable ENCODING UTF-8 LIMIT_COUNT 1)
+  if(NOT EXISTS "${test_executable}")
+    message(FATAL_ERROR "Исполняемый файл тестов отсутствует. Повторите сборку.")
+  endif()
+  execute_process(
+    COMMAND "${test_executable}"
+    WORKING_DIRECTORY "${build_dir}"
+    ENCODING UTF-8
+    RESULT_VARIABLE result
   )
+  if(NOT result STREQUAL "0")
+    message(FATAL_ERROR "Запуск тестов завершился с ошибкой. Результат: ${result}.")
+  endif()
   return()
 endif()
 
