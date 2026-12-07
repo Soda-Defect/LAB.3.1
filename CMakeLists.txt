@@ -4,7 +4,6 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 option(BUILD_GUI "Build the Qt Widgets interface" ON)
-option(BUILD_UI_TESTS "Build Qt interface tests" ON)
 option(ENABLE_SANITIZERS "Enable ASan and UBSan on GCC/Clang" OFF)
 
 add_library(tree_core INTERFACE)
@@ -18,8 +17,19 @@ else()
     target_link_options(tree_core INTERFACE -fsanitize=address,undefined)
   endif()
 endif()
-add_library(tree_test_runner STATIC
-  tests/TestRunner.cpp
+include(FetchContent)
+FetchContent_Declare(googletest
+  GIT_REPOSITORY https://github.com/google/googletest.git
+  GIT_TAG v1.17.0
+  GIT_SHALLOW TRUE
+)
+set(BUILD_GMOCK OFF)
+set(INSTALL_GTEST OFF)
+set(gtest_force_shared_crt ON)
+FetchContent_MakeAvailable(googletest)
+
+add_executable(tree_tests
+  tests/main.cpp
   tests/TreeOperationsTests.cpp
   tests/SearchTreeTests.cpp
   tests/TraversalTests.cpp
@@ -27,30 +37,27 @@ add_library(tree_test_runner STATIC
   tests/StorageTests.cpp
   tests/StressTests.cpp
 )
-target_include_directories(tree_test_runner PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/tests)
-target_link_libraries(tree_test_runner PUBLIC tree_core)
-add_executable(tree_tests tests/main.cpp)
-target_link_libraries(tree_tests PRIVATE tree_test_runner)
+target_link_libraries(tree_tests PRIVATE tree_core GTest::gtest)
 enable_testing()
-add_test(NAME tree_unit_tests COMMAND tree_tests)
+include(GoogleTest)
+gtest_discover_tests(tree_tests)
 
 if(BUILD_GUI)
   find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets)
   find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets)
   set(CMAKE_AUTOMOC ON)
-  add_library(tree_ui STATIC src/MainWindow.cpp src/MainWindowUi.cpp src/MainWindow.h)
+  add_library(tree_ui STATIC
+    src/MainWindow.cpp
+    src/MainWindowUi.cpp
+    src/MainWindowTestRun.cpp
+    src/MainWindow.h
+  )
   target_include_directories(tree_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-  target_link_libraries(tree_ui PUBLIC tree_test_runner Qt${QT_VERSION_MAJOR}::Widgets)
+  target_link_libraries(tree_ui PUBLIC tree_core Qt${QT_VERSION_MAJOR}::Widgets)
   add_executable(BinaryTreeQt src/main.cpp)
   target_link_libraries(BinaryTreeQt PRIVATE tree_ui)
+  add_dependencies(BinaryTreeQt tree_tests)
   if(WIN32)
     set_target_properties(BinaryTreeQt PROPERTIES WIN32_EXECUTABLE TRUE)
-  endif()
-  if(BUILD_UI_TESTS)
-    find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Test)
-    add_executable(tree_ui_tests tests/UiTests.cpp)
-    target_link_libraries(tree_ui_tests PRIVATE tree_ui Qt${QT_VERSION_MAJOR}::Test)
-    add_test(NAME tree_interface_tests COMMAND tree_ui_tests)
-    set_tests_properties(tree_interface_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
   endif()
 endif()

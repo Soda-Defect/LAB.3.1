@@ -34,11 +34,15 @@ using namespace UiHelpers;
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     BuildUi();
+    ConnectTestProcess();
     ResetType();
     QTimer::singleShot(0, this, [this] { FitGraph(); });
 }
 MainWindow::~MainWindow() {
-    cancelled_ = true;
+    testProcess_.disconnect(this);
+    StopTask();
+    if (testProcess_.state() != QProcess::NotRunning)
+        testProcess_.waitForFinished();
     if (worker_) {
         worker_->quit();
         worker_->wait();
@@ -398,74 +402,23 @@ void MainWindow::LoadText() {
 void MainWindow::WorkerFinished() {
     worker_->deleteLater();
     worker_ = nullptr;
-    runTests_->setEnabled(true);
-    runBenchmark_->setEnabled(true);
-    cancelButton_->setEnabled(false);
+    SetTaskRunning(false);
 }
-void MainWindow::StartTests() {
-    if (worker_)
-        return;
-    cancelled_ = false;
-    passed_ = failed_ = 0;
-    testTable_->setRowCount(0);
-    testSummary_->setText("Тестирование…");
-    runTests_->setEnabled(false);
-    runBenchmark_->setEnabled(false);
-    cancelButton_->setEnabled(true);
-    worker_ = QThread::create([this] {
-        try {
-            RunAllTests(
-                [this](const TestResult &result) {
-                    QMetaObject::invokeMethod(
-                        this,
-                        [this, result] {
-                            int row = testTable_->rowCount();
-                            testTable_->insertRow(row);
-                            const QString values[] = {
-                                Q(result.name), result.passed ? "Пройден" : "Ошибка",
-                                QString::number(result.milliseconds, 'f', 3), Q(result.details)};
-                            for (int i = 0; i < 4; ++i) {
-                                auto *item = new QTableWidgetItem(values[i]);
-                                item->setBackground(result.passed ? QColor("#dcfce7")
-                                                                  : QColor("#fee2e2"));
-                                testTable_->setItem(row, i, item);
-                            }
-                            if (result.passed)
-                                ++passed_;
-                            else
-                                ++failed_;
-                            testSummary_->setText(
-                                QString("Пройдено: %1; ошибок: %2").arg(passed_).arg(failed_));
-                        },
-                        Qt::QueuedConnection);
-                },
-                &cancelled_);
-        } catch (const std::exception &e) {
-            const QString message = Q(e.what());
-            QMetaObject::invokeMethod(
-                this,
-                [this, message] {
-                    ++failed_;
-                    testSummary_->setText("Ошибка тестирования: " + message);
-                },
-                Qt::QueuedConnection);
-        }
-        QMetaObject::invokeMethod(
-            this,
-            [this] {
-                testSummary_->setText(QString("%1 Пройдено: %2; ошибок: %3.")
-                                          .arg(cancelled_.load() ? "Остановлено." : "Завершено.")
-                                          .arg(passed_)
-                                          .arg(failed_));
-            },
-            Qt::QueuedConnection);
-    });
-    worker_->setParent(this);
-    connect(worker_, &QThread::finished, this, &MainWindow::WorkerFinished);
-    worker_->start();
+void MainWindow::SetTaskRunning(bool running) {
+    runTests_->setEnabled(!running);
+    runBenchmark_->setEnabled(!running);
+    cancelButton_->setEnabled(running);
+}
+void MainWindow::StopTask() {
+    cancelled_ = true;
+    if (testProcess_.state() != QProcess::NotRunning)
+        testProcess_.kill();
+}
+bool MainWindow::IsBusy() const {
+    return worker_ || testProcess_.state() != QProcess::NotRunning;
 }
 void MainWindow::StartBenchmark() {
-    if (worker_)
+    if (IsBusy())
         return;
     DynamicArray<int> parsed;
     for (const auto &token : sizes_->text().split(',')) {
@@ -480,9 +433,7 @@ void MainWindow::StartBenchmark() {
     benchmarks_.clear();
     chart_->SetRows(benchmarks_);
     benchTable_->setRowCount(0);
-    runTests_->setEnabled(false);
-    runBenchmark_->setEnabled(false);
-    cancelButton_->setEnabled(true);
+    SetTaskRunning(true);
     benchSummary_->setText("Выполняются замеры…");
     const auto sizes = std::move(parsed);
     worker_ = QThread::create([this, sizes] {

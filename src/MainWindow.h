@@ -2,10 +2,11 @@
 #define MAINWINDOW_H
 
 #include <QMainWindow>
+#include <QProcess>
+#include <QTemporaryFile>
 #include <atomic>
 #include "UiDomain.h"
 #include "benchmark/Benchmark.h"
-#include "TestRunner.h"
 class QComboBox;
 class QLineEdit;
 class QPlainTextEdit;
@@ -35,9 +36,10 @@ class MainWindow : public QMainWindow {
     QTableWidget *testTable_, *benchTable_;
     BenchmarkChart *chart_;
     QThread *worker_ = nullptr;
+    QTemporaryFile testReport_;
+    QProcess testProcess_;
     std::atomic_bool cancelled_{false};
     DynamicArray<BenchmarkRow> benchmarks_;
-    int passed_ = 0, failed_ = 0;
     void BuildUi();
     void ResetType();
     void ChangeMode();
@@ -49,9 +51,14 @@ class MainWindow : public QMainWindow {
     void Refresh();
     void FitGraph();
     void ReportError(const std::exception &e);
+    void ConnectTestProcess();
     void StartTests();
+    void FinishTests(int exitCode, QProcess::ExitStatus exitStatus);
     void StartBenchmark();
     void WorkerFinished();
+    void SetTaskRunning(bool running);
+    void StopTask();
+    bool IsBusy() const;
     void SaveText(QPlainTextEdit *source, const QString &filter);
     void LoadText();
     TraversalOrder Order() const;
@@ -59,15 +66,6 @@ class MainWindow : public QMainWindow {
   public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override;
-    bool IsBusy() const {
-        return worker_ != nullptr;
-    }
-    int PassedTests() const {
-        return passed_;
-    }
-    int FailedTests() const {
-        return failed_;
-    }
 };
 
 #endif

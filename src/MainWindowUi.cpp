@@ -332,7 +332,7 @@ void MainWindow::BuildUi() {
             [this, guarded] { guarded([this] { StartTests(); }); });
     connect(runBenchmark_, &QPushButton::clicked, this,
             [this, guarded] { guarded([this] { StartBenchmark(); }); });
-    connect(cancelButton_, &QPushButton::clicked, this, [this] { cancelled_ = true; });
+    connect(cancelButton_, &QPushButton::clicked, this, &MainWindow::StopTask);
     connect(saveTests, &QPushButton::clicked, this, [this, guarded] {
         guarded([this] {
             QString text = "Тест\tРезультат\tмс\tПодробности\n";
@@ -340,7 +340,8 @@ void MainWindow::BuildUi() {
                 for (int j = 0; j < 4; ++j) {
                     if (j)
                         text += '\t';
-                    text += testTable_->item(i, j)->text();
+                    QString field = testTable_->item(i, j)->text();
+                    text += field.replace('\t', ' ').replace('\r', ' ').replace('\n', ' ');
                 }
                 text += '\n';
             }
