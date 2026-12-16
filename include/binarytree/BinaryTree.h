@@ -24,15 +24,16 @@ class BinaryTree : public ICollection<K, T> {
     using Entry = KeyValue<K, T>;
 
   private:
-    template <class, class, class> friend class BinaryTree;
+    template <class, class, class> friend class BinaryTree; 
     UnqPtr<Node<K, T>> root_;
     int count_ = 0;
     bool search_ = false;
     Compare less_{};
 
-    struct VisitFrame {
+    //Убрать структуру
+    struct VisitFrame { //Неудачное название
         const Node<K, T> *node = nullptr;
-        int stage = 0;
+        int stage = 0; //не должна позволять выбрать, например 100
     };
     bool EqualKey(const K &a, const K &b) const {
         return !less_(a, b) && !less_(b, a);
@@ -41,6 +42,7 @@ class BinaryTree : public ICollection<K, T> {
         if (Contains(key))
             throw OperationException("Ключ уже существует");
     }
+    //Один тип храним. Переделать функцию. Только ключ. Сатану призываю.
     template <class KeyAt> bool HasDuplicateKeys(int size, KeyAt keyAt) const {
         int i = 1;
         while (i < size && less_(keyAt(i - 1), keyAt(i)))
@@ -69,6 +71,7 @@ class BinaryTree : public ICollection<K, T> {
         if (count_ == std::numeric_limits<int>::max())
             throw SizeException("Слишком много узлов дерева");
     }
+    //Просто умные указатели используем, & и * не используем.
     UnqPtr<Node<K, T>> &Slot(const std::string &path) {
         auto *slot = &root_;
         for (char c : path) {
@@ -78,6 +81,7 @@ class BinaryTree : public ICollection<K, T> {
         }
         return *slot;
     }
+    //Переделать, все проверить 
     static int NodeCount(const Node<K, T> *root) {
         if (!root)
             return 0;
