@@ -36,29 +36,11 @@ class BinaryTree : public ICollection<K, T> {
         if (Contains(key))
             throw OperationException("Ключ уже существует");
     }
-    //Один тип храним. Переделать функцию. Только ключ. Сатану призываю.
-    template <class KeyAt> bool HasDuplicateKeys(int size, KeyAt keyAt) const {
-        int i = 1;
-        while (i < size && less_(keyAt(i - 1), keyAt(i)))
-            ++i;
-        if (i >= size)
-            return false;
-        if (!less_(keyAt(i), keyAt(i - 1)))
-            return true;
-
-        DynamicArray<const K *> keys(size);
-        for (int j = 0; j < size; ++j)
-            keys[j] = std::addressof(keyAt(j));
-        auto *begin = &keys[0];
-        auto *end = begin + size;
-        std::sort(begin, end, [&](const K *a, const K *b) { return less_(*a, *b); });
-        return std::adjacent_find(begin, end, [&](const K *a, const K *b) {
-                   return !less_(*a, *b);
-               }) != end;
-    }
     void CheckUniqueEntries(const DynamicArray<Entry> &entries) const {
-        if (HasDuplicateKeys(entries.GetSize(), [&](int i) -> const K & { return entries.At(i).key; }))
-            throw OperationException("Ключ уже существует");
+        for (int i = 1; i < entries.GetSize(); ++i) {
+            if (EqualKey(entries.At(i - 1).key, entries.At(i).key))
+                throw OperationException("Ключ уже существует");
+        }
     }
     void ValidateReadTree() const;
     void CheckGrowth() const {

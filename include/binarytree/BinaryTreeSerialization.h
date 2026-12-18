@@ -6,13 +6,10 @@
 
 template <class K, class T, class Compare>
 void BinaryTree<K, T, Compare>::ValidateReadTree() const {
-    const auto nodes = Nodes(TraversalOrder::LKR);
-    const auto keyAt = [&](int i) -> const K & { return nodes.At(i)->key; };
-    if (HasDuplicateKeys(nodes.GetSize(), keyAt))
-        throw ParseException("Ключ уже существует");
-    for (int i = 1; i < nodes.GetSize(); ++i)
-        if (!less_(keyAt(i - 1), keyAt(i)))
-            throw ParseException("Прочитанные данные нарушают порядок дерева поиска");
+    if (!ValidateSearch())
+        throw ParseException(
+            "Нарушен порядок дерева поиска или ключи повторяются"
+        );
 }
 
 template <class K, class T, class Compare>
