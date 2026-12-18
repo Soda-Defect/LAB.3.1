@@ -41,6 +41,5 @@ file(GENERATE
   OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/tree-tests-$<CONFIG>.txt"
   CONTENT "$<TARGET_FILE:tree_tests>\n"
 )
-enable_testing()
 include(GoogleTest)
 gtest_discover_tests(tree_tests)

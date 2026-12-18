@@ -5,6 +5,7 @@
 #include <climits>
 #include <iostream>
 #include <utility>
+#include <type_traits>
 #include "common/Exceptions.h"
 #include "smart_pointer/UnqPtr.h"
 
@@ -30,7 +31,6 @@ public:
     DynamicArray &operator=(DynamicArray<T> &&other) noexcept;
 
     T Get(int index) const;
-    T Get(int index);
     int GetSize() const;
 
     void Set(int idx, const T& value);
@@ -42,6 +42,10 @@ public:
     T &operator[](int index);
     const T &operator[](int index) const;
 
+    T *begin() noexcept { return data.Get(); }
+    const T *begin() const noexcept { return data.Get(); }
+    T *end() noexcept { return size ? begin() + size : begin(); }
+    const T *end() const noexcept { return size ? begin() + size : begin(); }
     bool is_empty() const;
     T &Back();
     const T &Back() const;
@@ -51,8 +55,6 @@ public:
     void erase(int idx);
     bool insert(int idx, T value);
     void clear();
-
-
     void printDynamicArray() const;
 
 };
@@ -63,7 +65,9 @@ DynamicArray<T>::DynamicArray() = default;
 template <typename T>
 DynamicArray<T>::DynamicArray(T *items, int count) {
     if (count < 0)
-        throw IndexOutOFBoundsException("Count cannot be negative");
+        throw SizeException("Количество не может быть отрицательным");
+    if (count && !items)
+        throw InvalidArgumentException("Для непустого массива нужны исходные данные");
     Resize(count);
     if (size > 0)
         std::copy_n(items, size, data.Get());
@@ -72,7 +76,7 @@ DynamicArray<T>::DynamicArray(T *items, int count) {
 template <typename T>
 DynamicArray<T>::DynamicArray(int count) {
     if (count < 0)
-        throw SizeException("Cannot create DynamicArray with size < 0");
+        throw SizeException("Размер массива не может быть отрицательным");
     Resize(count);
 }
 
@@ -112,23 +116,20 @@ DynamicArray<T> &DynamicArray<T>::operator=(DynamicArray<T> &&other) noexcept {
 
 template <typename T>
 T &DynamicArray<T>::At(int pos) {
-    return const_cast<T &>(std::as_const(*this).At(pos));
+    if (pos < 0 || pos >= size)
+        throw IndexOutOFBoundsException("Индекс вне границ массива");
+    return data[pos];
 }
 
 template <typename T>
 const T &DynamicArray<T>::At(int pos) const {
     if (pos < 0 || pos >= size)
-        throw IndexOutOFBoundsException("Index out of bounds");
+        throw IndexOutOFBoundsException("Индекс вне границ массива");
     return data[pos];
 }
 
 template <typename T>
 T DynamicArray<T>::Get(int index) const {
-    return At(index);
-}
-
-template <typename T>
-T DynamicArray<T>::Get(int index) {
     return At(index);
 }
 
@@ -148,8 +149,12 @@ void DynamicArray<T>::Reallocate(int newCapacity) {
     if (newCapacity > 0) {
         newData = make_unq<T[]>(newCapacity);
         const int copied = std::min(size, newCapacity);
-        if (copied > 0)
-            std::copy_n(data.Get(), copied, newData.Get());
+        for (int i = 0; i < copied; ++i) {
+            if constexpr (std::is_nothrow_move_assignable_v<T> || !std::is_copy_assignable_v<T>)
+                newData[i] = std::move(data[i]);
+            else
+                newData[i] = data[i];
+        }
     }
     data = std::move(newData);
     capacity = newCapacity;
@@ -158,7 +163,7 @@ void DynamicArray<T>::Reallocate(int newCapacity) {
 template <typename T>
 void DynamicArray<T>::Resize(int new_size) {
     if (new_size < 0)
-        throw SizeException("New size cannot be negative");
+        throw SizeException("Новый размер не может быть отрицательным");
     if (new_size != size) {
         Reallocate(new_size);
         size = new_size;
@@ -213,8 +218,8 @@ bool DynamicArray<T>::insert(int idx, T value) {
         return false;
     GrowIfFull();
     auto *items = data.Get();
-    std::copy_backward(items + idx, items + size, items + size + 1);
-    items[idx] = value;
+    std::move_backward(items + idx, items + size, items + size + 1);
+    items[idx] = std::move(value);
     ++size;
     return true;
 }
@@ -222,7 +227,7 @@ bool DynamicArray<T>::insert(int idx, T value) {
 template <typename T>
 void DynamicArray<T>::push_back(T value) {
     GrowIfFull();
-    data[size] = value;
+    data[size] = std::move(value);
     ++size;
 }
 
@@ -235,8 +240,7 @@ void DynamicArray<T>::clear() {
 
 template <typename T>
 void DynamicArray<T>::RemoveLast() {
-    const T empty{};
-    data[size - 1] = empty;
+    data[size - 1] = T{};
     --size;
 }
 
@@ -245,15 +249,15 @@ void DynamicArray<T>::erase(int idx) {
     if (idx < 0 || idx >= size)
         return;
     auto *items = data.Get();
-    std::copy(items + idx + 1, items + size, items + idx);
+    std::move(items + idx + 1, items + size, items + idx);
     RemoveLast();
 }
 
 template <typename T>
 T DynamicArray<T>::pop_back() {
     if (is_empty())
-        throw IndexOutOFBoundsException("Cannot pop from empty array");
-    T result = Back();
+        throw IndexOutOFBoundsException("Нельзя извлечь элемент из пустого массива");
+    T result = std::move(Back());
     RemoveLast();
     return result;
 }
@@ -265,4 +269,4 @@ void DynamicArray<T>::printDynamicArray() const {
     }
 }
 
-#endif // DYNAMICARRAY_H
+#endif

@@ -155,4 +155,67 @@ TEST(TreeOperationsTests, MatchesFullSubtreeEntry) {
     EXPECT_FALSE(tree.ContainsSubtree(chain));
 }
 
+TEST(TreeOperationsTests, RejectsMissingIntermediateNodes) {
+    RecordProperty("description", "Переход через отсутствующего потомка отклоняется даже перед возвратом");
+    auto tree = Example();
+    const auto copy = tree;
+    EXPECT_THROW(tree.NodeAt("LLL/.."), PathException);
+    EXPECT_THROW(tree.AtRelativePath("LL", "П/.."), PathException);
+    EXPECT_THROW(tree.RemoveSubtree("ЛЛП/.."), PathException);
+    EXPECT_THROW(tree.SubtreeAt("R/X"), PathException);
+    EXPECT_EQ(tree, copy);
+    EXPECT_EQ(tree.RemoveSubtree("/Л/П/../Л"), 1);
+    EXPECT_FALSE(tree.Contains(2));
+    EXPECT_TRUE(tree.ValidateSearch());
+}
+
+TEST(TreeOperationsTests, CopiesSparseBranches) {
+    RecordProperty("description", "Копия ветви и Map сохраняют форму и порядок вызова на разреженном дереве");
+    BinaryTree<int, int> tree;
+    for (int key : {20, 10, 4, 7, 6, 8, 30, 25})
+        tree.Insert(key, -key);
+    auto branch = tree.SubtreeAt("ЛЛ");
+    EXPECT_EQ(branch, tree.Subtree(4));
+    EXPECT_EQ(branch.FindPath(6), "RL");
+    EXPECT_EQ(branch.FindPath(8), "RR");
+    DynamicArray<int> visited;
+    const auto mapped = tree.Map([&](int value) {
+        visited.push_back(value);
+        return std::to_string(value);
+    });
+    ExpectSame(visited, tree.Values());
+    EXPECT_EQ(mapped.AtPath("LLRL"), "-6");
+    branch.Clear();
+    EXPECT_EQ(tree.Count(), 8);
+}
+
+TEST(TreeOperationsTests, RejectsInvalidOrderEvenIfEmpty) {
+    RecordProperty("description", "Неверный порядок отклоняется и на пустом дереве");
+    BinaryTree<int, int> empty;
+    const auto bad = static_cast<TraversalOrder>(42);
+    EXPECT_THROW(empty.Entries(bad), InvalidArgumentException);
+    EXPECT_THROW(empty.Thread(bad), InvalidArgumentException);
+    EXPECT_THROW(empty.ToString(bad), InvalidArgumentException);
+    EXPECT_THROW(empty.GetEnumerator(bad), InvalidArgumentException);
+}
+
+TEST(TreeOperationsTests, UsesSearchPathForSubtree) {
+    RecordProperty("description", "Для поиска поддерева достаточно спуска по ключу и сравнения найденной ветви");
+    struct CountingLess {
+        int *calls;
+        bool operator()(int a, int b) const { ++*calls; return a < b; }
+    };
+    using Tree = BinaryTree<int, int, CountingLess>;
+    int calls = 0;
+    DynamicArray<Tree::Entry> input(1023);
+    for (int i = 0; i < input.GetSize(); ++i)
+        input[i] = {i, -i};
+    const auto tree = Tree::FromEntries(input, CountingLess{&calls});
+    const auto leaf = tree.Subtree(1022);
+    calls = 0;
+    EXPECT_TRUE(tree.ContainsSubtree(leaf));
+    EXPECT_GT(calls, 0);
+    EXPECT_LE(calls, 20);
+}
+
 }

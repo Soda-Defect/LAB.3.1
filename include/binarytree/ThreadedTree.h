@@ -1,8 +1,6 @@
 #ifndef THREADEDTREE_H
 #define THREADEDTREE_H
 
-#include <algorithm>
-#include <functional>
 #include "containers/DynamicArray.h"
 #include "Node.h"
 #include "common/KeyValue.h"
@@ -138,42 +136,40 @@ template <class K, class T> struct ThreadedTree {
         result.first = 0;
         result.last = count - 1;
 
-        struct Address {
-            const Node<K, T> *ptr = nullptr;
-            int index = -1;
-        };
-        DynamicArray<Address> sorted(count);
-        for (int i = 0; i < count; ++i)
-            sorted[i] = {sourceNodes.At(i), i};
-        const std::less<const Node<K, T> *> before;
-        std::sort(&sorted[0], &sorted[0] + count,
-                  [&](const Address &a, const Address &b) { return before(a.ptr, b.ptr); });
-        auto indexOf = [&](const Node<K, T> *ptr) {
-            int left = 0, right = count;
-            while (left < right) {
-                const int mid = left + (right - left) / 2;
-                if (before(sorted.At(mid).ptr, ptr))
-                    left = mid + 1;
-                else
-                    right = mid;
-            }
-            return sorted.At(left).index;
-        };
-
         for (int i = 0; i < count; ++i) {
-            const auto *node = sourceNodes.At(i);
+            const auto node = sourceNodes[i];
             auto &link = result.nodes[i];
             link.key = node->key;
             link.value = node->value;
             link.leftIsThread = !node->left;
             link.rightIsThread = !node->right;
-            link.left = link.leftIsThread ? i - 1 : indexOf(node->left.Get());
-            link.right = link.rightIsThread ? (i + 1 < count ? i + 1 : -1)
-                                            : indexOf(node->right.Get());
-            if (!link.leftIsThread)
-                result.nodes[link.left].parent = i;
-            if (!link.rightIsThread)
-                result.nodes[link.right].parent = i;
+            link.left = i - 1;
+            link.right = i == count - 1 ? -1 : i + 1;
+        }
+        const auto tokens = OrderTokens(order);
+        for (char side : {'L', 'R'}) {
+            const bool forward = tokens.find('K') < tokens.find(side);
+            DynamicArray<int> parents;
+            for (int offset = 0; offset < count; ++offset) {
+                const int i = forward ? offset : count - 1 - offset;
+                if (!parents.is_empty()) {
+                    const int parent = parents.Back();
+                    const auto node = sourceNodes[parent];
+                    const auto child = side == 'L' ? node->left.Get() : node->right.Get();
+                    if (child == sourceNodes[i]) {
+                        auto &link = result.nodes[parent];
+                        if (side == 'L')
+                            link.left = i;
+                        else
+                            link.right = i;
+                        result.nodes[i].parent = parent;
+                        parents.pop_back();
+                    }
+                }
+                const auto &link = result.nodes[i];
+                if (side == 'L' ? !link.leftIsThread : !link.rightIsThread)
+                    parents.push_back(i);
+            }
         }
         return result;
     }

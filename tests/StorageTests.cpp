@@ -141,13 +141,13 @@ TEST(StorageTests, UsesLinkedListAsStack) {
 
 TEST(StorageTests, TransfersSmartPointerOwnership) {
     RecordProperty("description", "Владение памятью через прикреплённые умные указатели");
-    auto a = make_unq<int>(7);
+    auto a = make_unq<TrackedValue>(7);
     auto b = std::move(a);
-    ASSERT_TRUE(!a && *b == 7);
-    ShrdPtr<int> shared(std::move(b));
+    ASSERT_TRUE(!a && b->value == 7);
+    ShrdPtr<TrackedValue> shared(std::move(b));
     {
-        ShrdPtr<int> copy(shared);
-        ASSERT_TRUE(copy.UseCount() == 2 && *copy == 7);
+        ShrdPtr<TrackedValue> copy(shared);
+        ASSERT_TRUE(copy.UseCount() == 2 && copy->value == 7);
     }
     ASSERT_EQ(shared.UseCount(), 1);
 }
@@ -177,6 +177,35 @@ TEST(StorageTests, ReleasesStoredObjects) {
         ASSERT_EQ(mapped.Count(), 100);
     }
     ASSERT_EQ(TrackedValue::alive, 0) << "Обнаружена утечка хранимых объектов";
+}
+
+/*
+TEST(StorageTests, MovesChildOutOfOwner) {
+    RecordProperty("description", "Передача владения дочерним элементом не обращается к удалённому родителю");
+    auto root = make_unq<Node<int, int>>(10, 20);
+    root->left = make_unq<Node<int, int>>(5, 15);
+    root = std::move(root->left);
+    EXPECT_EQ(root->key, 5);
+    EXPECT_EQ(root->value, 15);
+}
+*/
+TEST(StorageTests, ValidatesSourceAndMovesArrayElements) {
+    RecordProperty("description", "Пустой указатель на данные и расширение массива уникальных владельцев");
+    EXPECT_THROW(DynamicArray<int>(nullptr, 2), InvalidArgumentException);
+    DynamicArray<UnqPtr<int>> owners;
+    for (int i = 0; i < 50; ++i)
+        owners.push_back(make_unq<int>(i));
+    auto last = owners.pop_back();
+    ASSERT_TRUE(last);
+    EXPECT_EQ(owners.GetSize(), 49);
+    EXPECT_TRUE(owners[0]);
+}
+
+TEST(StorageTests, RejectsNonFiniteOutput) {
+    RecordProperty("description", "В текст не попадают бесконечность и неконечная часть комплексного числа");
+    const auto inf = std::numeric_limits<double>::infinity();
+    EXPECT_THROW(ValueCodec<double>::Encode(inf), ParseException);
+    EXPECT_THROW(ValueCodec<std::complex<double>>::Encode({0, inf}), ParseException);
 }
 
 }

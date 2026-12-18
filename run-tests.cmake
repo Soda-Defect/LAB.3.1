@@ -5,9 +5,6 @@ set(build_dir "${source_dir}/build")
 if(CMAKE_HOST_WIN32 AND NOT DEFINED TEST_GENERATOR)
   set(TEST_GENERATOR "MinGW Makefiles")
 endif()
-if(TEST_GENERATOR STREQUAL "MinGW Makefiles")
-  set(build_dir "${source_dir}/build")
-endif()
 set(build_stamp "${build_dir}/tree_tests.built")
 set(config Release)
 
@@ -60,7 +57,7 @@ if(NOT BUILD_ONLY)
 endif()
 
 file(REMOVE "${build_stamp}")
-set(configure_options "-DCMAKE_BUILD_TYPE:STRING=${config}")
+set(configure_options "-DCMAKE_BUILD_TYPE:STRING=${config}" -DBUILD_TESTING:BOOL=ON)
 if(DEFINED TEST_GENERATOR)
   list(APPEND configure_options -G "${TEST_GENERATOR}")
 endif()
@@ -80,11 +77,6 @@ if(TEST_GENERATOR STREQUAL "MinGW Makefiles")
     "-DCMAKE_CXX_COMPILER:FILEPATH=${mingw_cxx}"
     "-DCMAKE_MAKE_PROGRAM:FILEPATH=${mingw_make}"
   )
-endif()
-
-file(STRINGS "${source_dir}/CMakeLists.txt" gui_option REGEX "^[ \t]*option\\([ \t]*BUILD_GUI[ \t]")
-if(gui_option)
-  list(APPEND configure_options -DBUILD_GUI:BOOL=OFF)
 endif()
 
 run_step("Configuring" "${source_dir}"
