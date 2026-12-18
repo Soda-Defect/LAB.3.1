@@ -6,6 +6,9 @@ TEST(TreeOperationsTests, EmptyTree) {
     RecordProperty("description", "Пустое дерево и операции над ним");
     BinaryTree<int, int> t;
     ASSERT_TRUE(t.Count() == 0 && t.Height() == 0);
+    EXPECT_TRUE(t.ValidateSearch());
+    EXPECT_EQ(t.FindNode(3), nullptr);
+    EXPECT_THROW(t.FindPath(3), PathException);
     ASSERT_TRUE(!t.Contains(3) && !t.Erase(3));
     ASSERT_EQ(t.ToString(), "#");
     ASSERT_EQ(t.Reduce(9, [](int a, int b) { return a + b; }), 9);
@@ -14,13 +17,27 @@ TEST(TreeOperationsTests, EmptyTree) {
     ASSERT_THROW(t.AtPath(""), PathException);
 }
 
-TEST(TreeOperationsTests, InsertsByLevel) {
-    RecordProperty("description", "Вставка по уровням и обход дерева");
-    auto t = Example();
-    ASSERT_TRUE(t.Count() == 7 && t.Height() == 3);
-    ASSERT_TRUE(t.AtPath("LR") == 6 && t.AtPath("RR") == 14);
-}
+TEST(TreeOperationsTests, BuildsBalancedTreeFromUnsortedEntries) {
+    RecordProperty("description", "Построение сбалансированного дерева поиска из неупорядоченных пар");
+    using Tree = BinaryTree<int, int>;
+    DynamicArray<Tree::Entry> input;
+    for (int key : {14, 6, 8, 2, 10, 4, 12})
+        input.push_back({key, -key});
 
+    const auto tree = Tree::FromLevelOrder(input);
+    ASSERT_TRUE(tree.ValidateSearch());
+    EXPECT_EQ(tree.Count(), 7);
+    EXPECT_EQ(tree.Height(), 3);
+    EXPECT_EQ(tree.AtPath("LR"), -6);
+    EXPECT_EQ(tree.AtPath("RR"), -14);
+    const auto levels = tree.LevelEntries();
+    const int expected[] = {8, 4, 12, 2, 6, 10, 14};
+    ASSERT_EQ(levels.GetSize(), 7);
+    for (int i = 0; i < levels.GetSize(); ++i) {
+        EXPECT_EQ(levels.At(i).key, expected[i]);
+        EXPECT_EQ(levels.At(i).value, -expected[i]);
+    }
+}
 
 TEST(TreeOperationsTests, ResolvesPaths) {
     RecordProperty("description", "Абсолютные, относительные пути и кириллица");
@@ -86,11 +103,14 @@ TEST(TreeOperationsTests, MapsToNewType) {
     ASSERT_EQ(t.AtPath("LR"), 6);
 }
 
-TEST(TreeOperationsTests, FiltersAndCompacts) {
-    RecordProperty("description", "Фильтрация и уплотнение подходящих значений");
+TEST(TreeOperationsTests, FiltersAndPreservesSearchOrder) {
+    RecordProperty("description", "Фильтрация по ключу сохраняет порядок дерева поиска");
     auto t = Example();
     auto b = t.Where([](int key, int) { return key > 6; });
     ASSERT_TRUE(b.Count() == 4 && b.Contains(8) && b.Contains(14) && !b.Contains(6));
+    EXPECT_TRUE(b.ValidateSearch());
+    EXPECT_EQ(b.Height(), 3);
+    EXPECT_EQ(t.Count(), 7);
     ASSERT_TRUE(t.Where([](int, int) { return false; }).Empty());
 }
 
@@ -129,6 +149,10 @@ TEST(TreeOperationsTests, MatchesFullSubtreeEntry) {
     different.Insert(200, 2);
     different.Insert(600, 6);
     ASSERT_FALSE(tree.ContainsSubtree(different));
+    BinaryTree<int, int> chain;
+    for (int key : {2, 4, 6})
+        chain.Insert(key, key);
+    EXPECT_FALSE(tree.ContainsSubtree(chain));
 }
 
 }

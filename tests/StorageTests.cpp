@@ -36,13 +36,14 @@ template <class T> void TypeRoundtrip(const T &a, const T &b) {
     ASSERT_EQ(mapped, tree);
     ASSERT_EQ(tree.Where([](int, const T &) { return true; }).Count(), 2);
     ASSERT_EQ(tree.Reduce(0, [](int n, const T &) { return n + 1; }), 2);
-    BinaryTree<int, T> bst;
-    bst.Insert(20, a);
-    bst.Insert(10, b);
-    bst.Balance();
-    ASSERT_TRUE(bst.ValidateSearch() && bst.Get(10) == b);
-    ASSERT_TRUE(bst.Contains(20));
-    ASSERT_TRUE(bst.Erase(20));
+    tree.Balance();
+    ASSERT_TRUE(tree.ValidateSearch());
+    EXPECT_EQ(tree.Get(10), b);
+    EXPECT_EQ(tree.Get(20), a);
+    ASSERT_TRUE(tree.Erase(20));
+    EXPECT_EQ(tree.Count(), 1);
+    EXPECT_EQ(tree.Get(10), b);
+    EXPECT_TRUE(tree.ValidateSearch());
 }
 }
 
@@ -158,7 +159,10 @@ TEST(StorageTests, ReleasesStoredObjects) {
         auto copy = tree;
         auto mapped = tree.Map([](const TrackedValue &v) { return TrackedValue(v.value + 1); });
         tree.Clear();
-        copy.RemoveSubtree("L");
+        ASSERT_EQ(copy.RemoveSubtree("R"), 99);
+        EXPECT_EQ(copy.Count(), 1);
+        EXPECT_TRUE(copy.Contains(0));
+        EXPECT_EQ(TrackedValue::alive, copy.Count() + mapped.Count());
         ASSERT_EQ(mapped.Count(), 100);
         ASSERT_THROW({
             mapped.Map([](const TrackedValue &v) {

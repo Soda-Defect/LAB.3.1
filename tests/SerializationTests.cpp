@@ -4,10 +4,18 @@ namespace TreeTests {
 namespace {
 using IntTree = BinaryTree<int, int>;
 
+std::string Payload(int key, int value) {
+    const auto pair = ValueCodec<IntTree::Entry>::Encode({key, value});
+    return std::to_string(pair.size()) + ":" + pair;
+}
+
+std::string NodeText(int key, int value, const std::string &left = "#", const std::string &right = "#") {
+    return "{" + Payload(key, value) + "}(" + left + ")[" + right + "]";
+}
+
 std::string Record(int id, int parent, char side, int key, int value) {
-    const auto payload = ValueCodec<KeyValue<int, int>>::Encode({key, value});
     return std::to_string(id) + " " + std::to_string(parent) + " " + side + " " +
-           std::to_string(payload.size()) + ":" + payload + "\n";
+           Payload(key, value) + "\n";
 }
 }
 
@@ -55,22 +63,47 @@ TEST(SerializationTests, RejectsInvalidText) {
         ASSERT_THROW(IntTree::FromString(s), ParseException);
 }
 
+TEST(SerializationTests, PreservesSparseSearchTree) {
+    RecordProperty("description", "Оба формата сохраняют форму дерева с единственным правым ребёнком у левого узла");
+    const auto text = NodeText(8, 80, NodeText(4, 40, "#", NodeText(6, 60)));
+    const auto parents = "BT_PAIRS 2 3\n" + Record(0, -1, 'K', 8, 80) +
+                         Record(1, 0, 'L', 4, 40) + Record(2, 1, 'R', 6, 60);
+    IntTree expected;
+    for (int key : {8, 4, 6})
+        expected.Insert(key, 10 * key);
+    EXPECT_EQ(expected.FindPath(6), "LR");
+    EXPECT_EQ(IntTree::FromString(text), expected);
+    EXPECT_EQ(IntTree::FromParentList(parents), expected);
+}
+
 TEST(SerializationTests, RejectsInvalidSearchOrder) {
-    RecordProperty("description", "Отклонение нарушенного порядка дерева поиска при чтении");
-    IntTree t;
-    t.Insert(1, 1);
-    t.Insert(9, 9);
-    ASSERT_THROW(IntTree::FromString(t.ToString(), "{K}(L)[R]"), ParseException);
-    ASSERT_THROW(IntTree::FromParentList(t.ToParentList()), ParseException);
+    RecordProperty("description", "Оба формата отклоняют левого потомка с ключом больше родительского");
+    const auto text = NodeText(1, 10, NodeText(9, 90));
+    const auto parents = "BT_PAIRS 2 2\n" + Record(0, -1, 'K', 1, 10) + Record(1, 0, 'L', 9, 90);
+    EXPECT_THROW(IntTree::FromString(text), ParseException);
+    EXPECT_THROW(IntTree::FromParentList(parents), ParseException);
+}
+
+TEST(SerializationTests, ChecksAncestorBounds) {
+    RecordProperty("description", "При чтении проверяется порядок ключей относительно всех предков");
+    const auto text = NodeText(8, 80, NodeText(4, 40, "#", NodeText(10, 100)));
+    const auto parents = "BT_PAIRS 2 3\n" + Record(0, -1, 'K', 8, 80) +
+                         Record(1, 0, 'L', 4, 40) + Record(2, 1, 'R', 10, 100);
+    EXPECT_THROW(IntTree::FromString(text), ParseException);
+    EXPECT_THROW(IntTree::FromParentList(parents), ParseException);
 }
 
 TEST(SerializationTests, ReadsUnorderedParentList) {
     RecordProperty("description", "Список «узел–родитель»: чтение и произвольный порядок записей");
     auto t = Example();
     ASSERT_EQ(IntTree::FromParentList(t.ToParentList()), t);
-    const auto b = IntTree::FromParentList("BT_PAIRS 2 3\n" + Record(2, 0, 'R', 3, 3) +
-                                           Record(0, -1, 'K', 1, 1) + Record(1, 0, 'L', 2, 2));
-    ASSERT_TRUE(b.AtPath("R") == 3 && b.Count() == 3);
+    const auto b = IntTree::FromParentList("BT_PAIRS 2 3\n" + Record(2, 0, 'R', 3, 30) +
+                                           Record(0, -1, 'K', 2, 20) + Record(1, 0, 'L', 1, 10));
+    EXPECT_EQ(b.Count(), 3);
+    EXPECT_TRUE(b.ValidateSearch());
+    EXPECT_EQ(b.AtPath(""), 20);
+    EXPECT_EQ(b.AtPath("L"), 10);
+    EXPECT_EQ(b.AtPath("R"), 30);
     ASSERT_TRUE(IntTree::FromParentList("BT_PAIRS 2 0\n").Empty());
 }
 
@@ -113,17 +146,11 @@ TEST(SerializationTests, RoundTripsStringKeys) {
 
 TEST(SerializationTests, RejectsDuplicateKeys) {
     RecordProperty("description", "Повторяющиеся ключи отклоняются в обоих текстовых форматах");
-    using Tree = BinaryTree<int, int>;
-    const auto payload = [](int key, int value) {
-        const auto pair = ValueCodec<Tree::Entry>::Encode({key, value});
-        return "{" + std::to_string(pair.size()) + ":" + pair + "}";
-    };
-    const auto text = payload(5, 10) + "(" + payload(2, 20) + "(#)[#])[" +
-                      payload(5, 30) + "(#)[#]]";
+    const auto text = NodeText(5, 10, NodeText(2, 20), NodeText(5, 30));
     const auto parents = "BT_PAIRS 2 3\n" + Record(0, -1, 'K', 5, 10) +
                          Record(1, 0, 'L', 2, 20) + Record(2, 0, 'R', 5, 30);
-    ASSERT_THROW(Tree::FromString(text, "{K}(L)[R]"), ParseException);
-    ASSERT_THROW(Tree::FromParentList(parents), ParseException);
+    EXPECT_THROW(IntTree::FromString(text), ParseException);
+    EXPECT_THROW(IntTree::FromParentList(parents), ParseException);
 }
 
 TEST(SerializationTests, RejectsLegacyOrDamagedPairs) {

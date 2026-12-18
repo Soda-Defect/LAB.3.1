@@ -2,6 +2,21 @@
 
 namespace TreeTests {
 
+TEST(SearchTreeTests, InsertsRootExactlyOnce) {
+    RecordProperty("description", "Первая вставка создаёт один корень, повтор ключа сохраняет его данные");
+    BinaryTree<int, int> tree;
+    ASSERT_NO_THROW(tree.Insert(8, 80));
+    ASSERT_NE(tree.Root(), nullptr);
+    EXPECT_EQ(tree.Root()->key, 8);
+    EXPECT_EQ(tree.Count(), 1);
+    EXPECT_EQ(tree.Height(), 1);
+    EXPECT_EQ(tree.FindPath(8), "");
+    EXPECT_THROW(tree.Insert(8, 800), OperationException);
+    EXPECT_EQ(tree.Count(), 1);
+    EXPECT_EQ(tree.Get(8), 80);
+    EXPECT_TRUE(tree.ValidateSearch());
+}
+
 TEST(SearchTreeTests, MaintainsOrderAndRejectsDuplicateKey) {
     RecordProperty("description", "Дерево поиска: вставка, повторы и проверка порядка");
     BinaryTree<int, int> t;
@@ -76,7 +91,7 @@ TEST(SearchTreeTests, OrdersByKey) {
 }
 
 TEST(SearchTreeTests, UpdatesValueWithoutChangingShape) {
-    RecordProperty("description", "Изменение значения не меняет ключи, форму и режим дерева");
+    RecordProperty("description", "Изменение значения сохраняет ключи и форму дерева поиска");
     auto tree = Example();
     const auto keys = tree.Keys();
     const auto path = tree.FindPath(4);
@@ -106,19 +121,38 @@ TEST(SearchTreeTests, RejectsDuplicateKeysAcceptsEqualValues) {
 }
 
 TEST(SearchTreeTests, MovesSuccessorPairOnErase) {
-    RecordProperty("description", "Удаление узла переносит ключ и данные преемника вместе");
+    RecordProperty("description", "При удалении корня сохраняются данные преемника и его правое поддерево");
     BinaryTree<int, std::string> tree;
-    for (int key : {20, 10, 40, 30, 50, 25, 35})
+    for (int key : {20, 10, 40, 30, 50, 25, 35, 27})
         tree.Insert(key, "данные " + std::to_string(key));
-    ASSERT_TRUE(tree.Erase(20) && tree.Root()->key == 25 && tree.ValidateSearch());
-    for (int key : {10, 40, 30, 50, 25, 35})
+    ASSERT_TRUE(tree.Erase(20));
+    ASSERT_NE(tree.Root(), nullptr);
+    EXPECT_EQ(tree.Root()->key, 25);
+    EXPECT_EQ(tree.NodeAt("RLL").key, 27);
+    EXPECT_EQ(tree.Count(), 7);
+    EXPECT_FALSE(tree.Contains(20));
+    EXPECT_TRUE(tree.ValidateSearch());
+    for (int key : {10, 40, 30, 50, 25, 35, 27})
         ASSERT_EQ(tree.Get(key), "данные " + std::to_string(key));
-    BinaryTree<int, std::string> ordinary;
-    ordinary.Insert(1, "корень");
-    ordinary.Insert(2, "левый");
-    ordinary.Insert(3, "правый");
-    ASSERT_TRUE(ordinary.Erase(1) && ordinary.Root()->key == 3 && ordinary.Get(3) == "правый");
-    ASSERT_TRUE(ordinary.Get(2) == "левый" && !ordinary.Contains(1));
+}
+
+TEST(SearchTreeTests, PromotesOnlyChildOnRootErase) {
+    RecordProperty("description", "Единственный левый или правый ребёнок заменяет удалённый корень");
+    for (int step : {-1, 1}) {
+        SCOPED_TRACE(step);
+        BinaryTree<int, std::string> tree;
+        tree.Insert(2, "корень");
+        tree.Insert(2 + step, "ребёнок");
+        tree.Insert(2 + 2 * step, "внук");
+        ASSERT_TRUE(tree.Erase(2));
+        ASSERT_NE(tree.Root(), nullptr);
+        EXPECT_EQ(tree.Root()->key, 2 + step);
+        EXPECT_EQ(tree.Root()->value, "ребёнок");
+        EXPECT_EQ(tree.AtPath(step < 0 ? "L" : "R"), "внук");
+        EXPECT_EQ(tree.Count(), 2);
+        EXPECT_FALSE(tree.Contains(2));
+        EXPECT_TRUE(tree.ValidateSearch());
+    }
 }
 
 TEST(SearchTreeTests, PreservesPairsAcrossOperations) {
@@ -157,10 +191,11 @@ TEST(SearchTreeTests, MapsValuesOnly) {
 TEST(SearchTreeTests, UsesCustomComparator) {
     RecordProperty("description", "Пользовательский компаратор сравнивает только ключи");
     struct Compare {
-        bool descending = true;
+        bool descending = false;
         bool operator()(int a, int b) const { return descending ? a > b : a < b; }
     };
-    BinaryTree<int, Student, Compare> tree(Compare{true});
+    using Tree = BinaryTree<int, Student, Compare>;
+    Tree tree(Compare{true});
     tree.Insert(1, {999, "Первый", "2005", "Б1"});
     tree.Insert(3, {1, "Третий", "2005", "Б1"});
     tree.Insert(2, {10, "Второй", "2005", "Б1"});
@@ -169,13 +204,16 @@ TEST(SearchTreeTests, UsesCustomComparator) {
     ASSERT_TRUE(mapped.ValidateSearch() && mapped.Get(3) == "Третий");
     auto filtered = tree.Where([](int key, const Student &) { return key >= 2; });
     ASSERT_TRUE(filtered.ValidateSearch() && filtered.Count() == 2);
+    EXPECT_EQ(filtered.Keys(TraversalOrder::LKR).At(0), 3);
     mapped.Balance();
     ASSERT_EQ(mapped.Keys(TraversalOrder::LKR).At(0), 3);
-    BinaryTree<int, Student, Compare> ascending(Compare{false});
+    Tree ascending(Compare{false});
     ascending.Insert(2, {20, "Данные", "2000", "Б1"});
     ascending.Insert(1, {100, "Другие", "2000", "Б1"});
-    ASSERT_EQ((BinaryTree<int, Student, Compare>::FromString(ascending.ToString(), "{K}(L)[R]", Compare{false})), ascending);
-    ASSERT_EQ((BinaryTree<int, Student, Compare>::FromParentList(ascending.ToParentList(), Compare{false})), ascending);
+    EXPECT_EQ(Tree::FromString(tree.ToString(), "{K}(L)[R]", Compare{true}), tree);
+    EXPECT_EQ(Tree::FromParentList(tree.ToParentList(), Compare{true}), tree);
+    EXPECT_EQ(Tree::FromString(ascending.ToString(), "{K}(L)[R]", Compare{false}), ascending);
+    EXPECT_EQ(Tree::FromParentList(ascending.ToParentList(), Compare{false}), ascending);
 }
 
 TEST(SearchTreeTests, UsesComparatorEquivalence) {
@@ -189,6 +227,11 @@ TEST(SearchTreeTests, UsesComparatorEquivalence) {
     ASSERT_TRUE(tree.Contains(29) && tree.Get(25) == "данные");
     tree.SetValue(20, "новые");
     ASSERT_TRUE(tree.Root()->key == 21 && tree.Get(28) == "новые");
+    BinaryTree<int, std::string, DecadeLess> other;
+    other.Insert(29, "другая пара");
+    EXPECT_THROW(tree.Merge(other), OperationException);
+    EXPECT_EQ(tree.Get(21), "новые");
+    EXPECT_EQ(other.Get(29), "другая пара");
     ASSERT_TRUE(tree.Erase(27) && tree.Empty());
 }
 

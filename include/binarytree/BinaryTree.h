@@ -246,8 +246,6 @@ class BinaryTree : public ICollection<K, T> {
     }
     void Insert(const K &key, const T &value) {
         CheckGrowth();
-        if (!root_)
-            root_ = make_unq<Node<K, T>>(key, value);
         auto *slot = &root_;
         while (*slot) {
             if (less_(key, (*slot)->key))

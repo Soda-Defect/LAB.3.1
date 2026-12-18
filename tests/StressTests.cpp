@@ -26,10 +26,21 @@ TEST(StressTests, MatchesReferenceSet) {
                 --total;
             }
         }
-        if (i % 100 == 0) {
-            ASSERT_TRUE(t.ValidateSearch() && t.Count() == total);
-            for (int j = 0; j < 101; ++j)
+        if ((i + 1) % 100 == 0) {
+            SCOPED_TRACE(i);
+            ASSERT_TRUE(t.ValidateSearch());
+            ASSERT_EQ(t.Count(), total);
+            const auto keys = t.Keys(TraversalOrder::LKR);
+            ASSERT_EQ(keys.GetSize(), total);
+            int position = 0;
+            for (int j = 0; j < 101; ++j) {
                 ASSERT_EQ(t.Contains(j), present[j]);
+                if (present[j]) {
+                    ASSERT_EQ(keys.At(position), j);
+                    ++position;
+                }
+            }
+            ASSERT_EQ(position, total);
         }
     }
 }
@@ -46,6 +57,8 @@ TEST(StressTests, HandlesDeepChain) {
     s.append(n, ']');
     auto t = BinaryTree<int, int>::FromString(s);
     ASSERT_TRUE(t.Count() == n && t.Height() == n);
+    ASSERT_TRUE(t.ValidateSearch());
+    EXPECT_EQ(t.Get(n - 1), 1);
     auto clone = t;
     ASSERT_TRUE(clone == t && clone.Values().GetSize() == n);
     ASSERT_EQ(clone.ToString(), s);
@@ -54,12 +67,13 @@ TEST(StressTests, HandlesDeepChain) {
 }
 
 TEST(StressTests, HandlesHundredThousandNodes) {
-    RecordProperty("description", "Полное дерево из 100 000 узлов");
+    RecordProperty("description", "Сбалансированное дерево поиска из 100 000 узлов");
     DynamicArray<KeyValue<int, int>> values(100000);
     for (int i = 0; i < values.GetSize(); ++i)
         values[i] = {i, i};
     auto t = BinaryTree<int, int>::FromLevelOrder(values);
     ASSERT_TRUE(t.Count() == 100000 && t.Height() == 17);
+    ASSERT_TRUE(t.ValidateSearch());
     ASSERT_EQ(t.Reduce(0LL, [](long long a, int b) { return a + b; }), 4999950000LL);
     ASSERT_EQ(t.Map([](int x) { return x + 1; }).Count(), 100000);
 }
