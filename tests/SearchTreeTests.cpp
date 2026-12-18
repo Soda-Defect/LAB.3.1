@@ -1,4 +1,5 @@
 #include "TestSupport.h"
+#include "types/Student.h"
 
 namespace TreeTests {
 

@@ -9,7 +9,7 @@
 #include <utility>
 #include "containers/DynamicArray.h"
 #include "containers/LinkedList.h"
-#include "domain/DomainTypes.h"
+#include "common/ValueLess.h"
 #include "containers/ICollection.h"
 #include "TraversalOrder.h"
 

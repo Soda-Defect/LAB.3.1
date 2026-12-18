@@ -3,6 +3,7 @@
 
 #include <cctype>
 #include <sstream>
+#include "common/ValueCodec.h"
 
 template <class K, class T, class Compare>
 void BinaryTree<K, T, Compare>::ValidateReadTree() const {

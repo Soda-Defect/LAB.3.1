@@ -1,6 +1,9 @@
 #include "TestSupport.h"
 #include "containers/LinkedList.h"
 #include "smart_pointer/ShrdPtr.h"
+#include "types/Student.h"
+#include "types/Teacher.h"
+#include "types/FunctionValue.h"
 
 namespace TreeTests {
 namespace {

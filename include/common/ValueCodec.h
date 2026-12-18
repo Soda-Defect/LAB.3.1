@@ -1,5 +1,5 @@
-#ifndef DOMAINTYPES_H
-#define DOMAINTYPES_H
+#ifndef VALUECODEC_H
+#define VALUECODEC_H
 
 #include <cmath>
 #include <complex>
@@ -10,100 +10,6 @@
 #include "common/Exceptions.h"
 #include "common/KeyValue.h"
 
-struct Student {
-    int id = 0;
-    std::string name, birthDate, group;
-    bool operator==(const Student &b) const {
-        return std::tie(id, name, birthDate, group) == std::tie(b.id, b.name, b.birthDate, b.group);
-    }
-    bool operator<(const Student &b) const {
-        return std::tie(id, name, birthDate, group) < std::tie(b.id, b.name, b.birthDate, b.group);
-    }
-};
-struct Teacher {
-    int id = 0;
-    std::string name, birthDate, subject;
-    bool operator==(const Teacher &b) const {
-        return std::tie(id, name, birthDate, subject) ==
-               std::tie(b.id, b.name, b.birthDate, b.subject);
-    }
-    bool operator<(const Teacher &b) const {
-        return std::tie(id, name, birthDate, subject) <
-               std::tie(b.id, b.name, b.birthDate, b.subject);
-    }
-};
-inline std::ostream &operator<<(std::ostream &s, const Student &v) {
-    return s << v.id << ' ' << std::quoted(v.name) << ' ' << std::quoted(v.birthDate) << ' '
-             << std::quoted(v.group);
-}
-inline std::istream &operator>>(std::istream &s, Student &v) {
-    return s >> v.id >> std::quoted(v.name) >> std::quoted(v.birthDate) >> std::quoted(v.group);
-}
-inline std::ostream &operator<<(std::ostream &s, const Teacher &v) {
-    return s << v.id << ' ' << std::quoted(v.name) << ' ' << std::quoted(v.birthDate) << ' '
-             << std::quoted(v.subject);
-}
-inline std::istream &operator>>(std::istream &s, Teacher &v) {
-    return s >> v.id >> std::quoted(v.name) >> std::quoted(v.birthDate) >> std::quoted(v.subject);
-}
-
-inline double FunctionSquare(double x) {
-    return x * x;
-}
-inline double FunctionNegate(double x) {
-    return -x;
-}
-inline double FunctionIncrement(double x) {
-    return x + 1;
-}
-
-struct FunctionValue {
-    using Pointer = double (*)(double);
-    std::string name = "square";
-    Pointer function = &FunctionSquare;
-    explicit FunctionValue(const std::string &n = "square") : name(n) {
-        if (n == "square")
-            function = &FunctionSquare;
-        else if (n == "negate")
-            function = &FunctionNegate;
-        else if (n == "increment")
-            function = &FunctionIncrement;
-        else if (n == "sin")
-            function = static_cast<Pointer>(&std::sin);
-        else
-            throw ParseException("Неизвестная функция: " + n);
-    }
-    double operator()(double x) const {
-        return function(x);
-    }
-    bool operator==(const FunctionValue &b) const {
-        return name == b.name;
-    }
-    bool operator<(const FunctionValue &b) const {
-        return name < b.name;
-    }
-};
-inline std::ostream &operator<<(std::ostream &s, const FunctionValue &v) {
-    return s << v.name;
-}
-inline std::istream &operator>>(std::istream &s, FunctionValue &v) {
-    std::string n;
-    if (s >> n)
-        v = FunctionValue(n);
-    return s;
-}
-
-template <class T> struct ValueLess {
-    bool operator()(const T &a, const T &b) const {
-        return a < b;
-    }
-};
-template <> struct ValueLess<std::complex<double>> {
-    bool operator()(const std::complex<double> &a, const std::complex<double> &b) const {
-
-        return std::make_tuple(a.real(), a.imag()) < std::make_tuple(b.real(), b.imag());
-    }
-};
 template <class T> struct ValueCodec {
     static std::string Encode(const T &value) {
         std::ostringstream s;
