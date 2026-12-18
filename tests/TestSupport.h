@@ -18,12 +18,12 @@ void ExpectSame(const DynamicArray<T> &actual, const DynamicArray<T> &expected) 
     for (int i = 0; i < actual.GetSize(); ++i)
         EXPECT_EQ(actual.At(i), expected.At(i)) << "Индекс " << i;
 }
-inline BinaryTree<int, int> Example(bool search = false) {
+inline BinaryTree<int, int> Example() {
     int a[] = {8, 4, 12, 2, 6, 10, 14};
     DynamicArray<KeyValue<int, int>> values(7);
     for (int i = 0; i < 7; ++i)
         values[i] = {a[i], a[i]};
-    return BinaryTree<int, int>::FromLevelOrder(values, search);
+    return BinaryTree<int, int>::FromLevelOrder(values);
 }
 }
 

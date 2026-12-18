@@ -10,10 +10,9 @@ void BinaryTree<K, T, Compare>::ValidateReadTree() const {
     const auto keyAt = [&](int i) -> const K & { return nodes.At(i)->key; };
     if (HasDuplicateKeys(nodes.GetSize(), keyAt))
         throw ParseException("Ключ уже существует");
-    if (search_)
-        for (int i = 1; i < nodes.GetSize(); ++i)
-            if (!less_(keyAt(i - 1), keyAt(i)))
-                throw ParseException("Прочитанные данные нарушают порядок дерева поиска");
+    for (int i = 1; i < nodes.GetSize(); ++i)
+        if (!less_(keyAt(i - 1), keyAt(i)))
+            throw ParseException("Прочитанные данные нарушают порядок дерева поиска");
 }
 
 template <class K, class T, class Compare>
@@ -87,9 +86,9 @@ std::string BinaryTree<K, T, Compare>::ToString(TraversalOrder order) const {
 
 template <class K, class T, class Compare>
 BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(
-    const std::string &s, const std::string &format, bool search, Compare compare) {
+    const std::string &s, const std::string &format, Compare compare) {
     const TreeFormat f(format);
-    BinaryTree tree(search, compare);
+    BinaryTree tree(compare);
     struct Task {
         UnqPtr<Node<K, T>> *slot = nullptr;
         Node<K, T> *node = nullptr;
@@ -138,8 +137,8 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(
 
 template <class K, class T, class Compare>
 BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(
-    const std::string &s, TraversalOrder order, bool search, Compare compare) {
-    return FromString(s, TreeFormat::ForOrder(order), search, compare);
+    const std::string &s, TraversalOrder order, Compare compare) {
+    return FromString(s, TreeFormat::ForOrder(order), compare);
 }
 
 template <class K, class T, class Compare>
@@ -170,7 +169,7 @@ std::string BinaryTree<K, T, Compare>::ToParentList() const {
 
 template <class K, class T, class Compare>
 BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromParentList(
-    const std::string &s, bool search, Compare compare) {
+    const std::string &s, Compare compare) {
     std::istringstream input(s);
     std::string magic;
     int version, count;
@@ -215,7 +214,7 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromParentList(
     if (input.peek() != std::char_traits<char>::eof())
         throw ParseException("Лишние данные после списка родителей");
     if (count == 0)
-        return BinaryTree(search, compare);
+        return BinaryTree(compare);
     if (root == -1)
         throw ParseException("Корень отсутствует");
     for (int i = 0; i < count; ++i)
@@ -242,7 +241,7 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromParentList(
             }
     if (end != count)
         throw ParseException("Список родителей несвязен или содержит цикл");
-    BinaryTree tree(search, compare);
+    BinaryTree tree(compare);
     DynamicArray<Node<K, T> *> nodes(count);
     for (int i = 0; i < count; ++i) {
         int id = queue[i];

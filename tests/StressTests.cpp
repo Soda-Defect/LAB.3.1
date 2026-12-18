@@ -5,7 +5,7 @@ namespace TreeTests {
 
 TEST(StressTests, MatchesReferenceSet) {
     RecordProperty("description", "Случайные операции дерева поиска: сверка с множеством ключей");
-    BinaryTree<int, int> t(true);
+    BinaryTree<int, int> t;
     DynamicArray<bool> present(101, false);
     std::mt19937 rng(12345);
     int total = 0;

@@ -21,17 +21,6 @@ TEST(TreeOperationsTests, InsertsByLevel) {
     ASSERT_TRUE(t.AtPath("LR") == 6 && t.AtPath("RR") == 14);
 }
 
-TEST(TreeOperationsTests, InsertsAtPath) {
-    RecordProperty("description", "Вставка по пути и занятая позиция");
-    BinaryTree<int, int> t;
-    t.InsertAt("", 1, 1);
-    t.InsertAt("R", 2, 2);
-    t.InsertAt("RL", 3, 3);
-    ASSERT_EQ(t.AtPath("RL"), 3);
-    ASSERT_THROW(t.InsertAt("R", 9, 9), PathException);
-    ASSERT_THROW(t.InsertAt("LL", 9, 9), PathException);
-    ASSERT_EQ(t.Count(), 3);
-}
 
 TEST(TreeOperationsTests, ResolvesPaths) {
     RecordProperty("description", "Абсолютные, относительные пути и кириллица");
@@ -87,18 +76,6 @@ TEST(TreeOperationsTests, ExtractsIndependentSubtree) {
     s.Erase(6);
     ASSERT_TRUE(t.Contains(6));
     ASSERT_THROW(t.Subtree(999), PathException);
-}
-
-TEST(TreeOperationsTests, MatchesSubtreeShape) {
-    RecordProperty("description", "Проверка структуры и значений при поиске поддерева");
-    auto t = Example();
-    ASSERT_TRUE(t.ContainsSubtree(t.Subtree(4)));
-    BinaryTree<int, int> wrong;
-    wrong.InsertAt("", 4, 4);
-    wrong.InsertAt("R", 2, 2);
-    wrong.InsertAt("L", 6, 6);
-    ASSERT_FALSE(t.ContainsSubtree(wrong));
-    ASSERT_TRUE(t.ContainsSubtree(BinaryTree<int, int>{}));
 }
 
 TEST(TreeOperationsTests, MapsToNewType) {

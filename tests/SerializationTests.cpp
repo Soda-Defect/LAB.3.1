@@ -60,8 +60,8 @@ TEST(SerializationTests, RejectsInvalidSearchOrder) {
     IntTree t;
     t.Insert(1, 1);
     t.Insert(9, 9);
-    ASSERT_THROW(IntTree::FromString(t.ToString(), "{K}(L)[R]", true), ParseException);
-    ASSERT_THROW(IntTree::FromParentList(t.ToParentList(), true), ParseException);
+    ASSERT_THROW(IntTree::FromString(t.ToString(), "{K}(L)[R]"), ParseException);
+    ASSERT_THROW(IntTree::FromParentList(t.ToParentList()), ParseException);
 }
 
 TEST(SerializationTests, ReadsUnorderedParentList) {
@@ -98,17 +98,16 @@ TEST(SerializationTests, RejectsDisconnectedOrIncompleteParentList) {
 
 TEST(SerializationTests, RoundTripsStringKeys) {
     RecordProperty("description", "Строковые ключи и данные с разделителями, нулём и Юникодом");
-    BinaryTree<std::string, std::string> tree(true);
+    BinaryTree<std::string, std::string> tree;
     const std::string key("Ключ | :\n\0[]", 17);
     const std::string value("Данные | \0#{}\n", 20);
     tree.Insert(key, value);
     tree.Insert("", "");
     for (int o = 0; o < 6; ++o) {
         const auto order = static_cast<TraversalOrder>(o);
-        ASSERT_EQ((BinaryTree<std::string, std::string>::FromString(tree.ToString(order), order,
-                                                              true)), tree);
+        ASSERT_EQ((BinaryTree<std::string, std::string>::FromString(tree.ToString(order), order)), tree);
     }
-    ASSERT_EQ((BinaryTree<std::string, std::string>::FromParentList(tree.ToParentList(), true)), tree);
+    ASSERT_EQ((BinaryTree<std::string, std::string>::FromParentList(tree.ToParentList())), tree);
     ASSERT_EQ(tree.Get(key), value);
 }
 
@@ -123,10 +122,8 @@ TEST(SerializationTests, RejectsDuplicateKeys) {
                       payload(5, 30) + "(#)[#]]";
     const auto parents = "BT_PAIRS 2 3\n" + Record(0, -1, 'K', 5, 10) +
                          Record(1, 0, 'L', 2, 20) + Record(2, 0, 'R', 5, 30);
-    for (bool search : {false, true}) {
-        ASSERT_THROW(Tree::FromString(text, "{K}(L)[R]", search), ParseException);
-        ASSERT_THROW(Tree::FromParentList(parents, search), ParseException);
-    }
+    ASSERT_THROW(Tree::FromString(text, "{K}(L)[R]"), ParseException);
+    ASSERT_THROW(Tree::FromParentList(parents), ParseException);
 }
 
 TEST(SerializationTests, RejectsLegacyOrDamagedPairs) {

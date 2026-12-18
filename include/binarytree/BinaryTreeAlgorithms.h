@@ -6,7 +6,7 @@ template <class F>
 auto BinaryTree<K, T, Compare>::Map(F function) const
     -> BinaryTree<K, std::decay_t<decltype(function(std::declval<const T &>()))>, Compare> {
     using U = std::decay_t<decltype(function(std::declval<const T &>()))>;
-    BinaryTree<K, U, Compare> result(search_, less_);
+    BinaryTree<K, U, Compare> result(less_);
     struct Work {
         const Node<K, T> *src = nullptr;
         UnqPtr<Node<K, U>> *dst = nullptr;
@@ -35,7 +35,7 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::Where(Predicate predicate) 
     for (int i = 0; i < values.GetSize(); ++i)
         if (predicate(values.At(i).key, values.At(i).value))
             filtered.push_back(values.At(i));
-    return BuildFromEntries(filtered, search_, less_, false);
+    return BuildFromEntries(filtered, less_, false);
 }
 
 template <class K, class T, class Compare>

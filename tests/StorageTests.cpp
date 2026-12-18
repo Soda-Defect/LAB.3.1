@@ -36,7 +36,7 @@ template <class T> void TypeRoundtrip(const T &a, const T &b) {
     ASSERT_EQ(mapped, tree);
     ASSERT_EQ(tree.Where([](int, const T &) { return true; }).Count(), 2);
     ASSERT_EQ(tree.Reduce(0, [](int n, const T &) { return n + 1; }), 2);
-    BinaryTree<int, T> bst(true);
+    BinaryTree<int, T> bst;
     bst.Insert(20, a);
     bst.Insert(10, b);
     bst.Balance();
