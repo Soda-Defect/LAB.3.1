@@ -12,15 +12,13 @@ void BinaryTree<K, T, Compare>::ValidateReadTree() const {
         );
 }
 
-template <class K, class T, class Compare>
-void BinaryTree<K, T, Compare>::Expect(const std::string &s, std::size_t &pos, char ch) {
+inline void Expect(const std::string &s, std::size_t &pos, char ch) {
     if (pos >= s.size() || s[pos] != ch)
         throw ParseException("Неожиданный символ в байтовой позиции " + std::to_string(pos));
     ++pos;
 }
 
-template <class K, class T, class Compare>
-std::string BinaryTree<K, T, Compare>::ReadPayload(const std::string &s, std::size_t &pos) {
+inline std::string ReadPayload(const std::string &s, std::size_t &pos) {
     if (pos >= s.size() || !std::isdigit(static_cast<unsigned char>(s[pos])))
         throw ParseException("Ожидалась длина значения");
     std::size_t size = 0;
