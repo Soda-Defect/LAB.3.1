@@ -33,10 +33,6 @@ class BinaryTree : public ICollection<K, T> {
     bool EqualKey(const K &a, const K &b) const {
         return !less_(a, b) && !less_(b, a);
     }
-    void CheckKeyAvailable(const K &key) const {
-        if (Contains(key))
-            throw OperationException("Ключ уже существует");
-    }
     void CheckUniqueEntries(const DynamicArray<Entry> &entries) const {
         for (int i = 1; i < entries.GetSize(); ++i) {
             if (EqualKey(entries.At(i - 1).key, entries.At(i).key))
@@ -44,10 +40,6 @@ class BinaryTree : public ICollection<K, T> {
         }
     }
     void ValidateReadTree() const;
-    void CheckGrowth() const {
-        if (count_ == std::numeric_limits<int>::max())
-            throw SizeException("Слишком много узлов дерева");
-    }
     UnqPtr<Node<K, T>> DetachSubtree(const std::string &path) {
         UnqPtr<Node<K, T>> parents;
         unsigned int depth = 0;
@@ -70,6 +62,20 @@ class BinaryTree : public ICollection<K, T> {
         if (!detached)
             throw PathException("Узел не существует");
         return detached;
+    }
+
+    static BinaryTree BuildFromEntries(const DynamicArray<Entry> &values, const Compare &less, bool checkUnique) {
+        BinaryTree tree(less);
+        if (values.is_empty())
+            return tree;
+        DynamicArray<Entry> sorted(values);
+        std::sort(&sorted[0], &sorted[0] + sorted.GetSize(),
+                    [&](const Entry &a, const Entry &b) { return less(a.key, b.key); });
+        if (checkUnique)
+            tree.CheckUniqueEntries(sorted);
+        tree.root_ = BuildBalancedNodes(sorted, 0, sorted.GetSize());
+        tree.count_ = sorted.GetSize();
+        return tree;
     }
 
   public:
@@ -151,7 +157,6 @@ class BinaryTree : public ICollection<K, T> {
         Insert(entry.key, entry.value);
     }
     void Insert(const K &key, const T &value) {
-        CheckGrowth();
         auto *slot = &root_;
         while (*slot) {
             if (less_(key, (*slot)->key))
@@ -248,22 +253,6 @@ class BinaryTree : public ICollection<K, T> {
         return BuildFromEntries(values, less, true);
     }
 
-  private:
-    static BinaryTree BuildFromEntries(const DynamicArray<Entry> &values, const Compare &less, bool checkUnique) {
-        BinaryTree tree(less);
-        if (values.is_empty())
-            return tree;
-        DynamicArray<Entry> sorted(values);
-        std::sort(&sorted[0], &sorted[0] + sorted.GetSize(),
-                    [&](const Entry &a, const Entry &b) { return less(a.key, b.key); });
-        if (checkUnique)
-            tree.CheckUniqueEntries(sorted);
-        tree.root_ = BuildBalancedNodes(sorted, 0, sorted.GetSize());
-        tree.count_ = sorted.GetSize();
-        return tree;
-    }
-
-  public:
     const Node<K, T> *FindNode(const K &key) const {
         const auto *n = root_.Get();
         while (n) {

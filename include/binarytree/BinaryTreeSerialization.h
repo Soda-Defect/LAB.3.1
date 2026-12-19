@@ -112,7 +112,6 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(
             ++pos;
             continue;
         }
-        tree.CheckGrowth();
         *t.slot = make_unq<Node<K, T>>();
         ++tree.count_;
         auto *n = t.slot->Get();
