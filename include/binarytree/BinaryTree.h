@@ -2,6 +2,7 @@
 #define BINARYTREE_H
 
 #include <algorithm>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <string>
@@ -41,27 +42,38 @@ class BinaryTree : public ICollection<K, T> {
     }
     void ValidateReadTree() const;
     UnqPtr<Node<K, T>> DetachSubtree(const std::string &path) {
-        UnqPtr<Node<K, T>> parents;
-        unsigned int depth = 0;
-        while (depth < path.size() && root_) {
-            const char step = path[depth++];
-            parents.Swap(step == 'L' ? root_->left : root_->right);
-            parents.Swap(root_);
+        auto slot = std::ref(root_);
+        for (char step : path) {
+            if (!slot.get())
+                throw PathException("Путь проходит через отсутствующий узел");
+            auto &node = *slot.get();
+            slot = std::ref(step == 'L' ? node.left : node.right);
         }
-
-        const bool incomplete = depth < path.size();
-        auto detached = std::move(root_);
-        while (depth > 0) {
-            const char step = path[--depth];
-            parents.Swap(root_);
-            parents.Swap(step == 'L' ? root_->left : root_->right);
-        }
-
-        if (incomplete)
-            throw PathException("Путь проходит через отсутствующий узел");
-        if (!detached)
+        if (!slot.get())
             throw PathException("Узел не существует");
-        return detached;
+        return std::move(slot.get());
+    }
+
+    template <class U, class F>
+    BinaryTree<K, U, Compare> CopySubtree(const Node<K, T> *source, F &&function) const {
+        BinaryTree<K, U, Compare> result(less_);
+        struct Work {
+            const Node<K, T> &src;
+            UnqPtr<Node<K, U>> &dst;
+        };
+        LinkedList<Work> stack;
+        if (source)
+            stack.push_back({*source, result.root_});
+        while (!stack.IsEmpty()) {
+            auto w = stack.pop_back();
+            w.dst = make_unq<Node<K, U>>(w.src.key, function(w.src.value));
+            ++result.count_;
+            if (w.src.right)
+                stack.push_back({*w.src.right, w.dst->right});
+            if (w.src.left)
+                stack.push_back({*w.src.left, w.dst->left});
+        }
+        return result;
     }
 
     static BinaryTree BuildFromEntries(const DynamicArray<Entry> &values, const Compare &less, bool checkUnique) {
@@ -81,26 +93,9 @@ class BinaryTree : public ICollection<K, T> {
   public:
     explicit BinaryTree(Compare compare = Compare{})
         : less_(compare) {}
-    BinaryTree(const BinaryTree &other) : less_(other.less_) {
-        BinaryTree temporary(other.less_);
-        struct Work {
-            const Node<K, T> *source = nullptr;
-            UnqPtr<Node<K, T>> *target = nullptr;
-        };
-        LinkedList<Work> stack;
-        if (other.root_)
-            stack.push_back({other.root_.Get(), &temporary.root_});
-        while (!stack.IsEmpty()) {
-            auto w = stack.pop_back();
-            *w.target = make_unq<Node<K, T>>(w.source->key, w.source->value);
-            ++temporary.count_;
-            if (w.source->left)
-                stack.push_back({w.source->left.Get(), &(*w.target)->left});
-            if (w.source->right)
-                stack.push_back({w.source->right.Get(), &(*w.target)->right});
-        }
-        Swap(temporary);
-    }
+    BinaryTree(const BinaryTree &other)
+        : BinaryTree(other.CopySubtree<T>(other.root_.Get(),
+                    [](const T &value) -> const T & { return value; })) {}
     BinaryTree(BinaryTree &&other) noexcept
         : root_(std::move(other.root_)), count_(other.count_), less_(std::move(other.less_)) {
         other.count_ = 0;
@@ -148,7 +143,7 @@ class BinaryTree : public ICollection<K, T> {
     }
     const T &AtRelativePath(const std::string &base, const std::string &relative) const {
         NodeAt(base);
-        return AtPath(ResolvePath(ResolvePath("", base), relative));
+        return AtPath(ResolvePath(base, relative));
     }
     void Add(const K &key, const T &value) override {
         Insert(key, value);
@@ -175,39 +170,23 @@ class BinaryTree : public ICollection<K, T> {
             return result;
         const std::string tokens = OrderTokens(order);
         int out = 0;
-        LinkedList<const Node<K, T> *> stack;
-        stack.push_back(root_.Get());
-        const Node<K, T> *previous = nullptr;
+        LinkedList<std::pair<const Node<K, T> *, bool>> stack;
+        stack.push_back({root_.Get(), false});
         while (!stack.IsEmpty()) {
-            const auto *node = stack.pop_back();
-            int stage = 0;
-            if (previous){
-                for(int i = 0; i < 3; i++){
-                    if((tokens[i] == 'L' && previous == node->left.Get()) || (tokens[i] == 'R' && previous == node->right.Get())){
-                        stage = i + 1;
-                    }
+            const auto [node, visit] = stack.pop_back();
+            if (visit) {
+                result[out++] = node;
+                continue;
+            }
+            for (int i = 2; i >= 0; --i) {
+                if (tokens[i] == 'K')
+                    stack.push_back({node, true});
+                else {
+                    const auto *child = tokens[i] == 'L' ? node->left.Get() : node->right.Get();
+                    if (child)
+                        stack.push_back({child, false});
                 }
             }
-            bool descended = false;
-            for (int i = stage; i < 3; ++i) {
-                if (tokens[i] == 'K') {
-                    result[out++] = node;
-                } else {
-                    const auto *child = tokens[i] == 'L'
-                        ? node->left.Get()
-                        : node->right.Get();
-
-                    if (child) {
-                        stack.push_back(node);
-                        stack.push_back(child);
-                        previous = nullptr;
-                        descended = true;
-                        break;
-                    }
-                }
-            }
-            if (!descended)
-                previous = node;
         }
         return result;
     }
@@ -321,24 +300,7 @@ class BinaryTree : public ICollection<K, T> {
         return removed;
     }
     BinaryTree SubtreeAt(const std::string &path) const {
-        const auto &node = NodeAt(path);
-        BinaryTree result(less_);
-        struct Work {
-            const Node<K, T> *src = nullptr;
-            UnqPtr<Node<K, T>> *dst = nullptr;
-        };
-        LinkedList<Work> stack;
-        stack.push_back({&node, &result.root_});
-        while (!stack.IsEmpty()) {
-            const auto w = stack.pop_back();
-            *w.dst = make_unq<Node<K, T>>(w.src->key, w.src->value);
-            ++result.count_;
-            if (w.src->right)
-                stack.push_back({w.src->right.Get(), &(*w.dst)->right});
-            if (w.src->left)
-                stack.push_back({w.src->left.Get(), &(*w.dst)->left});
-        }
-        return result;
+        return CopySubtree<T>(&NodeAt(path), [](const T &value) -> const T & { return value; });
     }
     BinaryTree Subtree(const K &key) const {
         return SubtreeAt(FindPath(key));
@@ -402,24 +364,7 @@ class BinaryTree : public ICollection<K, T> {
     auto Map(F function) const 
         -> BinaryTree<K, std::decay_t<decltype(function(std::declval<const T &>()))>, Compare> {
         using U = std::decay_t<decltype(function(std::declval<const T &>()))>;
-        BinaryTree<K, U, Compare> result(less_);
-        struct Work {
-            const Node<K, T> *src = nullptr;
-            UnqPtr<Node<K, U>> *dst = nullptr;
-        };
-        LinkedList<Work> stack;
-        if (root_)
-            stack.push_back({root_.Get(), &result.root_});
-        while (!stack.IsEmpty()) {
-            auto w = stack.pop_back();
-            *w.dst = make_unq<Node<K, U>>(w.src->key, function(w.src->value));
-            ++result.count_;
-            if (w.src->right)
-                stack.push_back({w.src->right.Get(), &(*w.dst)->right});
-            if (w.src->left)
-                stack.push_back({w.src->left.Get(), &(*w.dst)->left});
-        }
-        return result;
+        return CopySubtree<U>(root_.Get(), function);
     }
     template <class Predicate>
     BinaryTree Where(Predicate predicate) const {

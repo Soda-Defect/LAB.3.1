@@ -40,36 +40,30 @@ inline std::string ReadPayload(const std::string &s, std::size_t &pos) {
 template <class K, class T, class Compare>
 std::string BinaryTree<K, T, Compare>::ToString(const std::string &format) const {
     const TreeFormat f(format);
+    if (!root_)
+        return "#";
     std::string result;
-    struct Task {
-        const Node<K, T> *n = nullptr;
-        char kind = 'N';
-        char ch = 0;
-    };
-    LinkedList<Task> stack;
-    stack.push_back({root_.Get(), 'N', 0});
+    LinkedList<std::pair<const Node<K, T> &, int>> stack;
+    stack.push_back({*root_, 0});
     while (!stack.IsEmpty()) {
-        const auto t = stack.pop_back();
-        if (t.kind == 'C') {
-            result += t.ch;
-            continue;
-        }
-        if (t.kind == 'V') {
-            const std::string payload = ValueCodec<Entry>::Encode({t.n->key, t.n->value});
-            result += std::to_string(payload.size()) + ":" + payload;
-            continue;
-        }
-        if (!t.n) {
-            result += '#';
-            continue;
-        }
-        for (int i = 2; i >= 0; --i) {
-            stack.push_back({nullptr, 'C', f.close[i]});
-            if (f.token[i] == 'K')
-                stack.push_back({t.n, 'V', 0});
-            else
-                stack.push_back({f.token[i] == 'L' ? t.n->left.Get() : t.n->right.Get(), 'N', 0});
-            stack.push_back({nullptr, 'C', f.open[i]});
+        auto [node, group] = stack.pop_back();
+        if (group > 0)
+            result += f.close[group - 1];
+        for (; group < 3; ++group) {
+            result += f.open[group];
+            if (f.token[group] == 'K') {
+                const auto payload = ValueCodec<Entry>::Encode({node.key, node.value});
+                result += std::to_string(payload.size()) + ":" + payload;
+            } else {
+                const auto &child = f.token[group] == 'L' ? node.left : node.right;
+                if (child) {
+                    stack.push_back({node, group + 1});
+                    stack.push_back({*child, 0});
+                    break;
+                }
+                result += '#';
+            }
+            result += f.close[group];
         }
     }
     return result;
@@ -85,43 +79,43 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(
     const std::string &s, const std::string &format, Compare compare) {
     const TreeFormat f(format);
     BinaryTree tree(compare);
-    struct Task {
-        UnqPtr<Node<K, T>> *slot = nullptr;
-        Node<K, T> *node = nullptr;
-        char kind = 'N';
-        char ch = 0;
-    };
-    LinkedList<Task> stack;
-    stack.push_back({&tree.root_, nullptr, 'N', 0});
+    if (s.empty())
+        throw ParseException("Дерево записано не полностью");
+    if (s == "#")
+        return tree;
+    if (s[0] == '#')
+        throw ParseException("Лишние символы после дерева");
+
+    tree.root_ = make_unq<Node<K, T>>();
+    ++tree.count_;
+    LinkedList<std::pair<Node<K, T> &, int>> stack;
+    stack.push_back({*tree.root_, 0});
     std::size_t pos = 0;
     while (!stack.IsEmpty()) {
-        const auto t = stack.pop_back();
-        if (t.kind == 'C') {
-            Expect(s, pos, t.ch);
-            continue;
-        }
-        if (t.kind == 'V') {
-            const auto entry = ValueCodec<Entry>::Decode(ReadPayload(s, pos));
-            t.node->key = entry.key;
-            t.node->value = entry.value;
-            continue;
-        }
-        if (pos >= s.size())
-            throw ParseException("Дерево записано не полностью");
-        if (s[pos] == '#') {
-            ++pos;
-            continue;
-        }
-        *t.slot = make_unq<Node<K, T>>();
-        ++tree.count_;
-        auto *n = t.slot->Get();
-        for (int i = 2; i >= 0; --i) {
-            stack.push_back({nullptr, nullptr, 'C', f.close[i]});
-            if (f.token[i] == 'K')
-                stack.push_back({nullptr, n, 'V', 0});
-            else
-                stack.push_back({f.token[i] == 'L' ? &n->left : &n->right, nullptr, 'N', 0});
-            stack.push_back({nullptr, nullptr, 'C', f.open[i]});
+        auto [node, group] = stack.pop_back();
+        if (group > 0)
+            Expect(s, pos, f.close[group - 1]);
+        for (; group < 3; ++group) {
+            Expect(s, pos, f.open[group]);
+            if (f.token[group] == 'K') {
+                const auto entry = ValueCodec<Entry>::Decode(ReadPayload(s, pos));
+                node.key = entry.key;
+                node.value = entry.value;
+            } else {
+                if (pos >= s.size())
+                    throw ParseException("Дерево записано не полностью");
+                if (s[pos] == '#') {
+                    ++pos;
+                } else {
+                    auto &child = f.token[group] == 'L' ? node.left : node.right;
+                    child = make_unq<Node<K, T>>();
+                    ++tree.count_;
+                    stack.push_back({node, group + 1});
+                    stack.push_back({*child, 0});
+                    break;
+                }
+            }
+            Expect(s, pos, f.close[group]);
         }
     }
     if (pos != s.size())
@@ -175,8 +169,7 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromParentList(
         throw ParseException("После заголовка ожидался перевод строки");
     struct Record {
         Entry entry{};
-        int left = -1, right = -1, parent = -2;
-        char side = 0;
+        int left = -1, right = -1;
         bool seen = false;
     };
     DynamicArray<Record> records(count);
@@ -196,15 +189,19 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromParentList(
         records[id].entry = ValueCodec<Entry>::Decode(ReadPayload(s, pos));
         Expect(s, pos, '\n');
         input.seekg(static_cast<std::streamoff>(pos));
-        records[id].parent = parent;
-        records[id].side = side;
         records[id].seen = true;
         if (parent == -1) {
             if (root != -1 || side != 'K')
                 throw ParseException("Должен быть ровно один корень");
             root = id;
-        } else if (side != 'L' && side != 'R')
-            throw ParseException("Некорректная сторона потомка");
+        } else {
+            if (side != 'L' && side != 'R')
+                throw ParseException("Некорректная сторона потомка");
+            auto &target = side == 'L' ? records[parent].left : records[parent].right;
+            if (target != -1)
+                throw ParseException("Два потомка занимают одну позицию");
+            target = id;
+        }
     }
     if (input.peek() != std::char_traits<char>::eof())
         throw ParseException("Лишние данные после списка родителей");
@@ -212,42 +209,21 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromParentList(
         return BinaryTree(compare);
     if (root == -1)
         throw ParseException("Корень отсутствует");
-    for (int i = 0; i < count; ++i)
-        if (i != root) {
-            auto &p = records[records[i].parent];
-            auto &target = records[i].side == 'L' ? p.left : p.right;
-            if (target != -1)
-                throw ParseException("Два потомка занимают одну позицию");
-            target = i;
-        }
-
-    DynamicArray<int> queue(count);
-    DynamicArray<bool> seen(count, false);
-    int end = 1;
-    queue[0] = root;
-    seen[root] = true;
-    for (int i = 0; i < end; ++i)
-        for (int child : {records[queue[i]].left, records[queue[i]].right})
-            if (child != -1) {
-                if (seen[child])
-                    throw ParseException("Цикл в списке родителей");
-                seen[child] = true;
-                queue[end++] = child;
-            }
-    if (end != count)
-        throw ParseException("Список родителей несвязен или содержит цикл");
     BinaryTree tree(compare);
-    DynamicArray<Node<K, T> *> nodes(count);
-    for (int i = 0; i < count; ++i) {
-        int id = queue[i];
-        auto &r = records[id];
-        auto *slot = r.parent == -1
-                         ? &tree.root_
-                         : (r.side == 'L' ? &nodes[r.parent]->left : &nodes[r.parent]->right);
-        *slot = make_unq<Node<K, T>>(r.entry.key, r.entry.value);
-        nodes[id] = slot->Get();
+    LinkedList<std::pair<int, UnqPtr<Node<K, T>> &>> stack;
+    stack.push_back({root, tree.root_});
+    while (!stack.IsEmpty()) {
+        auto [id, slot] = stack.pop_back();
+        const auto &r = records[id];
+        slot = make_unq<Node<K, T>>(r.entry.key, r.entry.value);
         ++tree.count_;
+        if (r.right != -1)
+            stack.push_back({r.right, slot->right});
+        if (r.left != -1)
+            stack.push_back({r.left, slot->left});
     }
+    if (tree.count_ != count)
+        throw ParseException("Список родителей несвязен или содержит цикл");
     tree.ValidateReadTree();
     return tree;
 }

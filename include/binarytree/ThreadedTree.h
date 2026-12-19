@@ -149,15 +149,9 @@ template <class K, class T> struct ThreadedTree {
         std::sort(&sorted[0], &sorted[0] + count,
                   [&](const Address &a, const Address &b) { return before(a.ptr, b.ptr); });
         auto indexOf = [&](const Node<K, T> *ptr) {
-            int left = 0, right = count;
-            while (left < right) {
-                const int mid = left + (right - left) / 2;
-                if (before(sorted.At(mid).ptr, ptr))
-                    left = mid + 1;
-                else
-                    right = mid;
-            }
-            return sorted.At(left).index;
+            const auto *found = std::lower_bound(&sorted[0], &sorted[0] + count, ptr,
+                [&](const Address &a, const Node<K, T> *b) { return before(a.ptr, b); });
+            return found->index;
         };
 
         for (int i = 0; i < count; ++i) {
