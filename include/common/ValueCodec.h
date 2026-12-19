@@ -1,41 +1,14 @@
 #ifndef VALUECODEC_H
 #define VALUECODEC_H
 
-#include <cctype>
 #include <cmath>
 #include <complex>
 #include <iomanip>
 #include <limits>
 #include <sstream>
-#include <string>
+#include <tuple>
 #include "common/Exceptions.h"
 #include "common/KeyValue.h"
-
-namespace tree_detail {
-inline void Expect(const std::string &s, std::size_t &pos, char ch) {
-    if (pos >= s.size() || s[pos] != ch)
-        throw ParseException("Неожиданный символ в байтовой позиции " + std::to_string(pos));
-    ++pos;
-}
-
-inline std::string ReadPayload(const std::string &s, std::size_t &pos) {
-    if (pos >= s.size() || !std::isdigit(static_cast<unsigned char>(s[pos])))
-        throw ParseException("Ожидалась длина значения");
-    std::size_t size = 0;
-    while (pos < s.size() && std::isdigit(static_cast<unsigned char>(s[pos]))) {
-        const unsigned digit = static_cast<unsigned>(s[pos++] - '0');
-        if (size > s.size() / 10 || (size == s.size() / 10 && digit > s.size() % 10))
-            throw ParseException("Длина значения слишком велика");
-        size = size * 10 + digit;
-    }
-    Expect(s, pos, ':');
-    if (size > s.size() - pos)
-        throw ParseException("Значение записано не полностью");
-    std::string result = s.substr(pos, size);
-    pos += size;
-    return result;
-}
-}
 
 template <class T> struct ValueCodec {
     static std::string Encode(const T &value) {
@@ -66,8 +39,6 @@ template <> struct ValueCodec<std::string> {
 };
 template <> struct ValueCodec<double> {
     static std::string Encode(double v) {
-        if (!std::isfinite(v))
-            throw ParseException("Ожидалось конечное вещественное число");
         std::ostringstream s;
         s << std::setprecision(17) << v;
         return s.str();
@@ -110,8 +81,25 @@ template <class K, class V> struct ValueCodec<KeyValue<K, V>> {
         if (text.compare(0, 4, "KV1 ") != 0)
             throw ParseException("Ожидалась пара «ключ–значение» версии KV1");
         std::size_t pos = 4;
-        auto key = ValueCodec<K>::Decode(tree_detail::ReadPayload(text, pos));
-        auto value = ValueCodec<V>::Decode(tree_detail::ReadPayload(text, pos));
+        auto field = [&]() {
+            if (pos >= text.size() || text[pos] < '0' || text[pos] > '9')
+                throw ParseException("Ожидалась длина поля пары");
+            std::size_t length = 0;
+            while (pos < text.size() && text[pos] >= '0' && text[pos] <= '9') {
+                const unsigned digit = static_cast<unsigned>(text[pos++] - '0');
+                if (length > text.size() / 10 ||
+                    (length == text.size() / 10 && digit > text.size() % 10))
+                    throw ParseException("Слишком большая длина поля пары");
+                length = length * 10 + digit;
+            }
+            if (pos >= text.size() || text[pos++] != ':' || length > text.size() - pos)
+                throw ParseException("Поле пары записано не полностью");
+            auto result = text.substr(pos, length);
+            pos += length;
+            return result;
+        };
+        auto key = ValueCodec<K>::Decode(field());
+        auto value = ValueCodec<V>::Decode(field());
         if (pos != text.size())
             throw ParseException("Лишние символы после пары «ключ–значение»");
         return {key, value};

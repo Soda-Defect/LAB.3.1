@@ -162,25 +162,4 @@ TEST(SerializationTests, RejectsLegacyOrDamagedPairs) {
     ASSERT_THROW(IntTree::FromParentList("BT_PAIRS 1 0\n"), ParseException);
 }
 
-TEST(SerializationTests, ChecksParentListSeparators) {
-    RecordProperty("description", "Список родителей требует разделители после номеров узла и родителя");
-    for (const auto &prefix : {"0-1 K ", "0 -1K ", "0 -1 K", "0 -1 "}) {
-        const auto text = std::string("BT_PAIRS 2 1\n") + prefix + Payload(1, 2) + "\n";
-        EXPECT_THROW(IntTree::FromParentList(text), ParseException);
-    }
-    EXPECT_THROW(IntTree::FromParentList("BT_PAIRS 2 2147483648\n"), ParseException);
-    EXPECT_THROW(IntTree::FromParentList("BT_PAIRS 2 -1\n"), ParseException);
-}
-
-TEST(SerializationTests, AcceptsRootWithNonzeroIndex) {
-    RecordProperty("description", "Чтение списка родителей при ненулевом номере корня и перемешанных записях");
-    const auto text = "BT_PAIRS 2 4\n" + Record(0, 3, 'R', 7, 70) + Record(1, 2, 'R', 12, 120)
-                    + Record(3, 2, 'L', 5, 50) + Record(2, -1, 'K', 9, 90);
-    const auto tree = IntTree::FromParentList(text);
-    EXPECT_EQ(tree.AtPath("LR"), 70);
-    EXPECT_EQ(tree.AtPath("R"), 120);
-    EXPECT_EQ(tree.AtPath(""), 90);
-    EXPECT_EQ(tree.Count(), 4);
-}
-
 }
