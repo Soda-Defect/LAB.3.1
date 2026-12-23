@@ -31,6 +31,52 @@ class BinaryTree : public ICollection<K, T> {
     int countNodes = 0;
     Compare less_{};
 
+    static int DestroySubtree(UnqPtr<Node> root) noexcept{
+        int removed = 0;
+        while (root) {
+            if (root->left) {
+                UnqPtr<Node> left = std::move(root->left);
+                root->left = std::move(left->right);
+                left->right = std::move(root);
+                root = std::move(left);
+            } else {
+                UnqPtr<Node> old = std::move(root);
+                root = std::move(old->right);
+                ++removed;
+            }
+        }
+        return removed;
+    }
+    static bool AreSubtreesEqual(const Node *a, const Node *b) {
+        LinkedList<std::pair<const Node *, const Node *>> stack;
+        stack.push_back({a, b});
+        while (!stack.IsEmpty()) {
+            const auto [first, second] = stack.pop_back();
+            if (!first || !second) {
+                if (first != second)
+                    return false;
+                continue;
+            }
+            if (!(first->key == second->key) || !(first->value == second->value))
+                return false;
+            stack.push_back({first->left.Get(), second->left.Get()});
+            stack.push_back({first->right.Get(), second->right.Get()});
+        }
+        return true;
+    }
+    static UnqPtr<Node> BuildBalancedSubtree(const DynamicArray<const Node *> &nodes, int begin, int end){
+        if (begin == end)
+            return {};
+        const int mid = begin + (end - begin) / 2;
+        auto node = make_unq<Node>(
+            nodes.At(mid)->key,
+            nodes.At(mid)->value
+        );
+        node->left = BuildBalancedSubtree(nodes, begin, mid);
+        node->right = BuildBalancedSubtree(nodes, mid + 1, end);
+        return node;
+    }
+
     bool EqualKey(const K &a, const K &b) const {
         return !less_(a, b) && !less_(b, a);
     }
@@ -85,7 +131,7 @@ class BinaryTree : public ICollection<K, T> {
         return root_.Get();
     }
     void Clear() noexcept override {
-        Destroy<Node>(std::move(root_));
+        DestroySubtree(std::move(root_));
         countNodes = 0;
     }
 
@@ -222,10 +268,10 @@ class BinaryTree : public ICollection<K, T> {
         if (subtree.Empty())
             return true;
         const auto *node = FindNode(subtree.root_->key);
-        return node && AreSubtreesEqual<Node>(node, subtree.root_.Get());
+        return node && AreSubtreesEqual(node, subtree.root_.Get());
     }
     bool operator==(const BinaryTree &other) const {
-        return countNodes == other.countNodes && AreSubtreesEqual<Node>(root_.Get(), other.root_.Get());
+        return countNodes == other.countNodes && AreSubtreesEqual(root_.Get(), other.root_.Get());
     }
     bool operator!=(const BinaryTree &other) const {
         return !(*this == other);
@@ -262,8 +308,8 @@ class BinaryTree : public ICollection<K, T> {
     }
     void Balance() {
         const auto nodes = GetNodes(TraversalOrder::LKR);
-        auto root = BuildBalancedNodes<Node>(nodes, 0, nodes.GetSize());
-        Destroy<Node>(std::move(root_));
+        auto root = BuildBalancedSubtree(nodes, 0, nodes.GetSize());
+        DestroySubtree(std::move(root_));
         root_ = std::move(root);
     }
     template <class R>
@@ -280,7 +326,7 @@ class BinaryTree : public ICollection<K, T> {
                 filtered.push_back(nodes.At(i));
         }
         BinaryTree result(less_);
-        result.root_ = BuildBalancedNodes<Node>(filtered, 0, filtered.GetSize());
+        result.root_ = BuildBalancedSubtree(filtered, 0, filtered.GetSize());
         result.countNodes = filtered.GetSize();
         return result;
     }
@@ -311,7 +357,7 @@ class BinaryTree : public ICollection<K, T> {
         while (j < b.GetSize())
             nodes[k++] = b.At(j++);
         BinaryTree result(less_);
-        result.root_ = BuildBalancedNodes<Node>(nodes, 0, nodes.GetSize());
+        result.root_ = BuildBalancedSubtree(nodes, 0, nodes.GetSize());
         result.countNodes = nodes.GetSize();
         return result;
     }
