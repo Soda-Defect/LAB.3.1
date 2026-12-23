@@ -18,10 +18,10 @@ class TraversalOrderTests : public testing::TestWithParam<int> {};
 TEST_P(TraversalOrderTests, VisitsNodesInSelectedOrder) {
     const int parameter = GetParam();
     RecordProperty("description", std::string("Обход ") + OrderNames[parameter]);
-    const auto actual = Example().Values(static_cast<TraversalOrder>(parameter));
+    const auto actual = Example().Nodes(static_cast<TraversalOrder>(parameter));
     ASSERT_EQ(actual.GetSize(), 7);
     for (int i = 0; i < actual.GetSize(); ++i)
-        EXPECT_EQ(actual.At(i), expectedValues[parameter][i]) << "Индекс " << i;
+        EXPECT_EQ(actual.At(i)->value, expectedValues[parameter][i]) << "Индекс " << i;
 }
 
 TEST_P(TraversalOrderTests, FollowsThreadedLinks) {
@@ -30,7 +30,7 @@ TEST_P(TraversalOrderTests, FollowsThreadedLinks) {
                                       OrderNames[parameter]);
     auto tree = Example();
     const auto order = static_cast<TraversalOrder>(parameter);
-    const auto threaded = tree.Thread(order);
+    const auto threaded = tree.CreateThreadedTree(order);
     const int count = tree.Count();
     for (int i = 0; i < count; ++i) {
         const auto &link = threaded.nodes.At(i);
@@ -88,7 +88,10 @@ TEST_P(TraversalOrderTests, FollowsThreadedLinks) {
         EXPECT_TRUE(usedParent);
     }
 
-    const auto expected = tree.Values(order);
+    const auto nodes = tree.Nodes(order);
+    DynamicArray<int> expected(nodes.GetSize());
+    for (int i = 0; i < nodes.GetSize(); ++i)
+        expected[i] = nodes.At(i)->value;
     tree.Clear();
     ExpectSame(threaded.Values(), expected);
 }
@@ -98,8 +101,8 @@ INSTANTIATE_TEST_SUITE_P(AllOrders, TraversalOrderTests, testing::Range(0, 6), O
 TEST(TraversalTests, HandlesEmptyThreadAndEnumeratorState) {
     RecordProperty("description", "Пустая прошивка и правила работы перечислителя");
     BinaryTree<int, int> empty;
-    ASSERT_EQ(empty.Thread().first, -1);
-    ASSERT_EQ(empty.Thread().Values().GetSize(), 0);
+    ASSERT_EQ(empty.CreateThreadedTree().first, -1);
+    ASSERT_EQ(empty.CreateThreadedTree().Values().GetSize(), 0);
     auto e = Example().GetEnumerator(TraversalOrder::LKR);
     ASSERT_THROW(e->Current(), IndexOutOFBoundsException);
     int n = 0;
@@ -119,9 +122,15 @@ TEST(TraversalTests, PreservesSnapshotsAfterChanges) {
     tree.Insert(7, "семь");
     tree.Insert(1, "один");
     auto enumerator = tree.GetEnumerator();
-    auto threaded = tree.Thread();
-    const auto keys = tree.Keys(TraversalOrder::LKR);
-    const auto values = tree.Values(TraversalOrder::LKR);
+    auto threaded = tree.CreateThreadedTree();
+    const auto nodes1 = tree.Nodes(TraversalOrder::LKR);
+    DynamicArray<int> keys(nodes1.GetSize());
+    for (int i = 0; i < nodes1.GetSize(); ++i)
+        keys[i] = nodes1.At(i)->key;
+    const auto nodes = tree.Nodes(TraversalOrder::LKR);
+    DynamicArray<std::string> values(nodes.GetSize());
+    for (int i = 0; i < nodes.GetSize(); ++i)
+        values[i] = nodes.At(i)->value;
     tree.SetValue(7, "изменено");
     tree.Clear();
     ASSERT_TRUE(enumerator->MoveNext() && enumerator->Current() == "семь");

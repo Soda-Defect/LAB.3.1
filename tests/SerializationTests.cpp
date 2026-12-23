@@ -101,9 +101,9 @@ TEST(SerializationTests, ReadsUnorderedParentList) {
                                            Record(0, -1, 'K', 2, 20) + Record(1, 0, 'L', 1, 10));
     EXPECT_EQ(b.Count(), 3);
     EXPECT_TRUE(b.ValidateSearch());
-    EXPECT_EQ(b.AtPath(""), 20);
-    EXPECT_EQ(b.AtPath("L"), 10);
-    EXPECT_EQ(b.AtPath("R"), 30);
+    EXPECT_EQ(b.NodeAt("").value, 20);
+    EXPECT_EQ(b.NodeAt("L").value, 10);
+    EXPECT_EQ(b.NodeAt("R").value, 30);
     ASSERT_TRUE(IntTree::FromParentList("BT_PAIRS 2 0\n").Empty());
 }
 

@@ -30,7 +30,10 @@ TEST(StressTests, MatchesReferenceSet) {
             SCOPED_TRACE(i);
             ASSERT_TRUE(t.ValidateSearch());
             ASSERT_EQ(t.Count(), total);
-            const auto keys = t.Keys(TraversalOrder::LKR);
+            const auto nodes = t.Nodes(TraversalOrder::LKR);
+            DynamicArray<int> keys(nodes.GetSize());
+            for (int i = 0; i < nodes.GetSize(); ++i)
+                keys[i] = nodes.At(i)->key;
             ASSERT_EQ(keys.GetSize(), total);
             int position = 0;
             for (int j = 0; j < 101; ++j) {
@@ -60,7 +63,7 @@ TEST(StressTests, HandlesDeepChain) {
     ASSERT_TRUE(t.ValidateSearch());
     EXPECT_EQ(t.Get(n - 1), 1);
     auto clone = t;
-    ASSERT_TRUE(clone == t && clone.Values().GetSize() == n);
+    ASSERT_TRUE(clone == t && clone.Nodes().GetSize() == n);
     ASSERT_EQ(clone.ToString(), s);
     t.Clear();
     ASSERT_TRUE(t.Empty() && clone.Count() == n);

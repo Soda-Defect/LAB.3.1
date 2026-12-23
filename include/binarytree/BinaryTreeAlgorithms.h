@@ -22,7 +22,7 @@ int Destroy(UnqPtr<NodeType> root) noexcept {
 }
 
 template <class NodeType>
-bool SameNodes(const NodeType *a, const NodeType *b) {
+bool AreSubtreesEqual(const NodeType *a, const NodeType *b) {
     LinkedList<std::pair<const NodeType *, const NodeType *>> stack;
     stack.push_back({a, b});
     while (!stack.IsEmpty()) {

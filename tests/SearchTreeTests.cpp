@@ -46,10 +46,17 @@ TEST(SearchTreeTests, BalancesLongChain) {
     for (int i = 0; i < 1000; ++i)
         t.Insert(i, i);
     ASSERT_EQ(t.Height(), 1000);
-    const auto before = t.Values(TraversalOrder::LKR);
+    const auto nodes = t.Nodes(TraversalOrder::LKR);
+    DynamicArray<int> before(nodes.GetSize());
+    for (int i = 0; i < nodes.GetSize(); ++i)
+        before[i] = nodes.At(i)->value;
     t.Balance();
     ASSERT_TRUE(t.Height() <= 10 && t.ValidateSearch());
-    ExpectSame(before, t.Values(TraversalOrder::LKR));
+    const auto nodes2 = t.Nodes(TraversalOrder::LKR);
+    DynamicArray<int> after(nodes2.GetSize());
+    for (int i = 0; i < nodes2.GetSize(); ++i)
+        after[i] = nodes2.At(i)->value;
+    ExpectSame(before, after);
 }
 
 TEST(SearchTreeTests, BalancesEqualValues) {
@@ -69,7 +76,15 @@ TEST(SearchTreeTests, PreservesSearchOrderAcrossOperations) {
     auto t = Example();
     auto m = t.Map<int>([](int x) { return -x; });
     ASSERT_TRUE(m.ValidateSearch());
-    ExpectSame(m.Keys(), t.Keys());
+    const auto nodes1 = m.Nodes();
+    DynamicArray<int> keys1(nodes1.GetSize());
+    for (int i = 0; i < nodes1.GetSize(); ++i)
+        keys1[i] = nodes1.At(i)->key;
+    const auto nodes2 = t.Nodes();
+    DynamicArray<int> keys2(nodes2.GetSize());
+    for (int i = 0; i < nodes2.GetSize(); ++i)
+        keys2[i] = nodes2.At(i)->key;
+    ExpectSame(keys1, keys2);
     auto w = t.Where([](int key, int) { return key > 5; });
     ASSERT_TRUE(w.ValidateSearch());
     BinaryTree<int, int> other;
@@ -84,7 +99,7 @@ TEST(SearchTreeTests, OrdersByKey) {
     tree.Insert(20, "а");
     tree.Insert(10, "я");
     tree.Insert(30, "б");
-    ASSERT_TRUE(tree.NodeAt("L").key == 10 && tree.AtPath("L") == "я");
+    ASSERT_TRUE(tree.NodeAt("L").key == 10 && tree.NodeAt("L").value == "я");
     ASSERT_TRUE(tree.NodeAt("R").key == 30 && tree.Get(20) == "а");
     ASSERT_TRUE(tree.ValidateSearch() && tree.FindPath(10) == "L");
     ASSERT_FALSE(tree.Contains(99));
@@ -94,10 +109,17 @@ TEST(SearchTreeTests, OrdersByKey) {
 TEST(SearchTreeTests, UpdatesValueWithoutChangingShape) {
     RecordProperty("description", "Изменение значения сохраняет ключи и форму дерева поиска");
     auto tree = Example();
-    const auto keys = tree.Keys();
+    const auto nodes1 = tree.Nodes();
+    DynamicArray<int> keys1(nodes1.GetSize());
+    for (int i = 0; i < nodes1.GetSize(); ++i)
+        keys1[i] = nodes1.At(i)->key;
     const auto path = tree.FindPath(4);
     tree.SetValue(4, -999);
-    ExpectSame(keys, tree.Keys());
+    const auto nodes2 = tree.Nodes();
+    DynamicArray<int> keys2(nodes2.GetSize());
+    for (int i = 0; i < nodes2.GetSize(); ++i)
+        keys2[i] = nodes2.At(i)->key;
+    ExpectSame(keys1, keys2);
     ASSERT_TRUE(tree.Get(4) == -999 && tree.FindPath(4) == path && tree.ValidateSearch());
     ASSERT_FALSE(tree.Contains(-999));
     ASSERT_THROW(tree.SetValue(100, 1), PathException);
@@ -145,7 +167,7 @@ TEST(SearchTreeTests, PromotesOnlyChildOnRootErase) {
         ASSERT_NE(tree.Root(), nullptr);
         EXPECT_EQ(tree.Root()->key, 2 + step);
         EXPECT_EQ(tree.Root()->value, "ребёнок");
-        EXPECT_EQ(tree.AtPath(step < 0 ? "L" : "R"), "внук");
+        EXPECT_EQ(tree.NodeAt(step < 0 ? "L" : "R").value, "внук"); 
         EXPECT_EQ(tree.Count(), 2);
         EXPECT_FALSE(tree.Contains(2));
         EXPECT_TRUE(tree.ValidateSearch());
@@ -157,11 +179,25 @@ TEST(SearchTreeTests, PreservesPairsAcrossOperations) {
     BinaryTree<int, int> tree;
     for (int i = 0; i < 80; ++i)
         tree.Insert(i, 1000 - i);
-    const auto keys = tree.Keys(TraversalOrder::LKR);
-    const auto values = tree.Values(TraversalOrder::LKR);
+    const auto nodes1 = tree.Nodes(TraversalOrder::LKR);
+    DynamicArray<int> keys1(nodes1.GetSize());
+    for (int i = 0; i < nodes1.GetSize(); ++i)
+        keys1[i] = nodes1.At(i)->key;
+    const auto nodes2 = tree.Nodes(TraversalOrder::LKR);
+    DynamicArray<int> values(nodes2.GetSize());
+    for (int i = 0; i < nodes2.GetSize(); ++i)
+        values[i] = nodes2.At(i)->value;
     tree.Balance();
-    ExpectSame(keys, tree.Keys(TraversalOrder::LKR));
-    ExpectSame(values, tree.Values(TraversalOrder::LKR));
+    const auto nodes3 = tree.Nodes(TraversalOrder::LKR);
+    DynamicArray<int> aftervalues(nodes3.GetSize());
+    for (int i = 0; i < nodes3.GetSize(); ++i)
+        aftervalues[i] = nodes3.At(i)->value;
+    const auto nodes4 = tree.Nodes(TraversalOrder::LKR);
+    DynamicArray<int> keys2(nodes4.GetSize());
+    for (int i = 0; i < nodes4.GetSize(); ++i)
+        keys2[i] = nodes4.At(i)->key;
+    ExpectSame(keys1, keys2);
+    ExpectSame(values, aftervalues);
     auto copy = tree;
     copy.SetValue(20, 1);
     ASSERT_TRUE(tree.Get(20) == 980 && copy.Get(20) == 1);
@@ -181,7 +217,15 @@ TEST(SearchTreeTests, MapsValuesOnly) {
     tree.Insert("А", 200);
     tree.Insert("В", -1);
     auto mapped = tree.Map<std::string>([](int value) { return std::to_string(-value); });
-    ExpectSame(mapped.Keys(), tree.Keys());
+    const auto nodes = tree.Nodes();
+    DynamicArray<std::string> keys(nodes.GetSize());
+    for (int i = 0; i < nodes.GetSize(); ++i)
+        keys[i] = nodes.At(i)->key;
+    const auto nodesmap = mapped.Nodes();
+    DynamicArray<std::string> keysmap(nodes.GetSize());
+    for (int i = 0; i < nodesmap.GetSize(); ++i)
+        keysmap[i] = nodesmap.At(i)->key;
+    ExpectSame(keysmap, keys);
     ASSERT_TRUE(mapped.ValidateSearch());
     ASSERT_TRUE(mapped.Get("А") == "-200" && tree.Get("А") == 200);
     ASSERT_EQ((BinaryTree<std::string, std::string>::FromString(mapped.ToString(), "{K}(L)[R]")), mapped);
@@ -203,9 +247,9 @@ TEST(SearchTreeTests, UsesCustomComparator) {
     ASSERT_TRUE(mapped.ValidateSearch() && mapped.Get(3) == "Третий");
     auto filtered = tree.Where([](int key, const Student &) { return key >= 2; });
     ASSERT_TRUE(filtered.ValidateSearch() && filtered.Count() == 2);
-    EXPECT_EQ(filtered.Keys(TraversalOrder::LKR).At(0), 3);
+    EXPECT_EQ(filtered.Nodes(TraversalOrder::LKR).At(0)->key, 3);
     mapped.Balance();
-    ASSERT_EQ(mapped.Keys(TraversalOrder::LKR).At(0), 3);
+    ASSERT_EQ(mapped.Nodes(TraversalOrder::LKR).At(0)->key, 3);
     Tree ascending(Compare{false});
     ascending.Insert(2, {20, "Данные", "2000", "Б1"});
     ascending.Insert(1, {100, "Другие", "2000", "Б1"});
@@ -243,7 +287,8 @@ TEST(SearchTreeTests, FiltersByPairAndReducesValues) {
     auto filtered = tree.Where([](int key, int value) { return key >= 2 && value < 0; });
     ASSERT_TRUE(filtered.Count() == 1 && filtered.Get(2) == -1000);
     ASSERT_EQ(tree.Reduce(0, [](int sum, int value) { return sum + value; }), -893);
-    ASSERT_EQ(tree.Values(TraversalOrder::LKR).At(0), 100);
+    const auto nodes = tree.Nodes(TraversalOrder::LKR);
+    ASSERT_EQ(nodes.At(0)->value, 100);
 }
 
 }
