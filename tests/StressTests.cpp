@@ -28,9 +28,9 @@ TEST(StressTests, MatchesReferenceSet) {
         }
         if ((i + 1) % 100 == 0) {
             SCOPED_TRACE(i);
-            ASSERT_TRUE(t.ValidateSearch());
+            ASSERT_TRUE(t.IsValidSearchTree());
             ASSERT_EQ(t.Count(), total);
-            const auto nodes = t.Nodes(TraversalOrder::LKR);
+            const auto nodes = t.GetNodes(TraversalOrder::LKR);
             DynamicArray<int> keys(nodes.GetSize());
             for (int i = 0; i < nodes.GetSize(); ++i)
                 keys[i] = nodes.At(i)->key;
@@ -60,10 +60,10 @@ TEST(StressTests, HandlesDeepChain) {
     s.append(n, ']');
     auto t = BinaryTree<int, int>::FromString(s);
     ASSERT_TRUE(t.Count() == n && t.Height() == n);
-    ASSERT_TRUE(t.ValidateSearch());
+    ASSERT_TRUE(t.IsValidSearchTree());
     EXPECT_EQ(t.Get(n - 1), 1);
     auto clone = t;
-    ASSERT_TRUE(clone == t && clone.Nodes().GetSize() == n);
+    ASSERT_TRUE(clone == t && clone.GetNodes().GetSize() == n);
     ASSERT_EQ(clone.ToString(), s);
     t.Clear();
     ASSERT_TRUE(t.Empty() && clone.Count() == n);
@@ -81,7 +81,7 @@ TEST(StressTests, HandlesHundredThousandNodes) {
         t.Insert(keys.At(i), keys.At(i));
     t.Balance();
     ASSERT_TRUE(t.Count() == 100000 && t.Height() == 17);
-    ASSERT_TRUE(t.ValidateSearch());
+    ASSERT_TRUE(t.IsValidSearchTree());
     ASSERT_EQ(t.Reduce(0LL, [](long long a, int b) { return a + b; }), 4999950000LL);
     ASSERT_EQ(t.Map<int>([](int x) { return x + 1; }).Count(), 100000);
 }

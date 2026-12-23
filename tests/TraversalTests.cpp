@@ -18,7 +18,8 @@ class TraversalOrderTests : public testing::TestWithParam<int> {};
 TEST_P(TraversalOrderTests, VisitsNodesInSelectedOrder) {
     const int parameter = GetParam();
     RecordProperty("description", std::string("Обход ") + OrderNames[parameter]);
-    const auto actual = Example().Nodes(static_cast<TraversalOrder>(parameter));
+    const auto tree = Example();
+    const auto actual = tree.GetNodes(static_cast<TraversalOrder>(parameter));
     ASSERT_EQ(actual.GetSize(), 7);
     for (int i = 0; i < actual.GetSize(); ++i)
         EXPECT_EQ(actual.At(i)->value, expectedValues[parameter][i]) << "Индекс " << i;
@@ -88,7 +89,7 @@ TEST_P(TraversalOrderTests, FollowsThreadedLinks) {
         EXPECT_TRUE(usedParent);
     }
 
-    const auto nodes = tree.Nodes(order);
+    const auto nodes = tree.GetNodes(order);
     DynamicArray<int> expected(nodes.GetSize());
     for (int i = 0; i < nodes.GetSize(); ++i)
         expected[i] = nodes.At(i)->value;
@@ -123,11 +124,11 @@ TEST(TraversalTests, PreservesSnapshotsAfterChanges) {
     tree.Insert(1, "один");
     auto enumerator = tree.GetEnumerator();
     auto threaded = tree.CreateThreadedTree();
-    const auto nodes1 = tree.Nodes(TraversalOrder::LKR);
+    const auto nodes1 = tree.GetNodes(TraversalOrder::LKR);
     DynamicArray<int> keys(nodes1.GetSize());
     for (int i = 0; i < nodes1.GetSize(); ++i)
         keys[i] = nodes1.At(i)->key;
-    const auto nodes = tree.Nodes(TraversalOrder::LKR);
+    const auto nodes = tree.GetNodes(TraversalOrder::LKR);
     DynamicArray<std::string> values(nodes.GetSize());
     for (int i = 0; i < nodes.GetSize(); ++i)
         values[i] = nodes.At(i)->value;

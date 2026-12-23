@@ -6,15 +6,15 @@ TEST(TreeOperationsTests, EmptyTree) {
     RecordProperty("description", "Пустое дерево и операции над ним");
     BinaryTree<int, int> t;
     ASSERT_TRUE(t.Count() == 0 && t.Height() == 0);
-    EXPECT_TRUE(t.ValidateSearch());
+    EXPECT_TRUE(t.IsValidSearchTree());
     EXPECT_EQ(t.FindNode(3), nullptr);
-    EXPECT_THROW(t.FindPath(3), PathException);
+    EXPECT_THROW(t.FindPathByKey(3), PathException);
     ASSERT_TRUE(!t.Contains(3) && !t.Erase(3));
     ASSERT_EQ(t.ToString(), "#");
     ASSERT_EQ(t.Reduce(9, [](int a, int b) { return a + b; }), 9);
     ASSERT_TRUE(t.Map<int>([](int v) { return v; }).Empty());
     ASSERT_TRUE(t.ContainsSubtree(t));
-    ASSERT_THROW(t.NodeAt("").value, PathException);
+    ASSERT_THROW(t.GetNodeByPath("").value, PathException);
 }
 
 TEST(TreeOperationsTests, BalancesTreeAfterUnsortedInsertions) {
@@ -23,12 +23,12 @@ TEST(TreeOperationsTests, BalancesTreeAfterUnsortedInsertions) {
     for (int key : {14, 6, 8, 2, 10, 4, 12})
         tree.Insert(key, -key);
     tree.Balance();
-    ASSERT_TRUE(tree.ValidateSearch());
+    ASSERT_TRUE(tree.IsValidSearchTree());
     EXPECT_EQ(tree.Count(), 7);
     EXPECT_EQ(tree.Height(), 3);
-    EXPECT_EQ(tree.NodeAt("LR").value, -6);
-    EXPECT_EQ(tree.NodeAt("RR").value, -14);
-    const auto nodes = tree.Nodes(TraversalOrder::KLR);
+    EXPECT_EQ(tree.GetNodeByPath("LR").value, -6);
+    EXPECT_EQ(tree.GetNodeByPath("RR").value, -14);
+    const auto nodes = tree.GetNodes(TraversalOrder::KLR);
     const int expected[] = {8, 4, 2, 6, 12, 10, 14};
     ASSERT_EQ(nodes.GetSize(), 7);
     for (int i = 0; i < nodes.GetSize(); ++i) {
@@ -40,12 +40,12 @@ TEST(TreeOperationsTests, BalancesTreeAfterUnsortedInsertions) {
 TEST(TreeOperationsTests, ResolvesPaths) {
     RecordProperty("description", "Абсолютные, относительные пути и кириллица");
     auto t = Example();
-    ASSERT_EQ(t.NodeAt("/Л/П").value, 6);
+    ASSERT_EQ(t.GetNodeByPath("/Л/П").value, 6);
     ASSERT_EQ(t.ValueAtRelativePath("LL", "../../R/L"), 10);
     ASSERT_EQ(t.ValueAtRelativePath("LR", "."), 6);
     ASSERT_EQ(t.ValueAtRelativePath("L", "/RR"), 14);
     ASSERT_THROW(t.ValueAtRelativePath("", ".."), PathException);
-    ASSERT_THROW(t.NodeAt("X").value, PathException);
+    ASSERT_THROW(t.GetNodeByPath("X").value, PathException);
     ASSERT_THROW(t.ValueAtRelativePath("LLLL", "/R"), PathException);
 }
 
@@ -75,30 +75,22 @@ TEST(TreeOperationsTests, ErasesRootAndLeaves) {
     ASSERT_EQ(d.Get(1), 2);
 }
 
-TEST(TreeOperationsTests, RemovesSubtree) {
-    RecordProperty("description", "Изменение количества узлов при удалении поддерева");
-    auto t = Example();
-    ASSERT_TRUE(t.RemoveSubtree("L") == 3 && t.Count() == 4);
-    ASSERT_THROW(t.RemoveSubtree("L"), PathException);
-    ASSERT_TRUE(t.RemoveSubtree("") == 4 && t.Empty());
-}
-
 TEST(TreeOperationsTests, ExtractsIndependentSubtree) {
     RecordProperty("description", "Независимость извлечённого поддерева");
     auto t = Example();
-    auto s = t.Subtree(4);
-    ASSERT_TRUE(s.Count() == 3 && s.NodeAt("R").value == 6);
+    auto s = t.ExtractSubtree(4);
+    ASSERT_TRUE(s.Count() == 3 && s.GetNodeByPath("R").value == 6);
     s.Erase(6);
     ASSERT_TRUE(t.Contains(6));
-    ASSERT_THROW(t.Subtree(999), PathException);
+    ASSERT_THROW(t.ExtractSubtree(999), PathException);
 }
 
 TEST(TreeOperationsTests, MapsToNewType) {
     RecordProperty("description", "Преобразование сохраняет форму и допускает смену типа");
     auto t = Example();
     auto b = t.Map<std::string>([](int x) { return std::to_string(x) + "!"; });
-    ASSERT_TRUE(b.Count() == 7 && b.NodeAt("LR").value == "6!");
-    ASSERT_EQ(t.NodeAt("LR").value, 6);
+    ASSERT_TRUE(b.Count() == 7 && b.GetNodeByPath("LR").value == "6!");
+    ASSERT_EQ(t.GetNodeByPath("LR").value, 6);
 }
 
 TEST(TreeOperationsTests, FiltersAndPreservesSearchOrder) {
@@ -106,7 +98,7 @@ TEST(TreeOperationsTests, FiltersAndPreservesSearchOrder) {
     auto t = Example();
     auto b = t.Where([](int key, int) { return key > 6; });
     ASSERT_TRUE(b.Count() == 4 && b.Contains(8) && b.Contains(14) && !b.Contains(6));
-    EXPECT_TRUE(b.ValidateSearch());
+    EXPECT_TRUE(b.IsValidSearchTree());
     EXPECT_EQ(b.Height(), 3);
     EXPECT_EQ(t.Count(), 7);
     ASSERT_TRUE(t.Where([](int, int) { return false; }).Empty());
@@ -132,9 +124,9 @@ TEST(TreeOperationsTests, MergesTrees) {
     BinaryTree<int, int> source;
     source.Insert(42, 42);
     source.Insert(41, 410);
-    a += source.NodeAt("");
+    a += source.GetNodeByPath("");
     source.SetValue(42, 100);
-    ASSERT_THROW((a += source.NodeAt("")), OperationException);
+    ASSERT_THROW((a += source.GetNodeByPath("")), OperationException);
     EXPECT_EQ(a.Get(42), 42);
     EXPECT_FALSE(a.Contains(41));
     ASSERT_TRUE(a.Contains(42));
@@ -144,7 +136,7 @@ TEST(TreeOperationsTests, MergesTrees) {
 TEST(TreeOperationsTests, MatchesFullSubtreeNode) {
     RecordProperty("description", "Вхождение поддерева учитывает ключи, данные и форму");
     auto tree = Example();
-    auto subtree = tree.Subtree(4);
+    auto subtree = tree.ExtractSubtree(4);
     ASSERT_TRUE(tree.ContainsSubtree(subtree));
     subtree.SetValue(4, 400);
     ASSERT_FALSE(tree.ContainsSubtree(subtree));

@@ -9,7 +9,7 @@ namespace TreeTests {
 inline constexpr const char *OrderNames[] = {"КЛП", "КПЛ", "ЛПК", "ЛКП", "ПЛК", "ПКЛ"};
 
 inline std::string OrderParameterName(const testing::TestParamInfo<int> &info) {
-    return OrderTokens(static_cast<TraversalOrder>(info.param));
+    return TraversalOrderToString(static_cast<TraversalOrder>(info.param));
 }
 
 template <class T>

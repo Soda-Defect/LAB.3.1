@@ -5,7 +5,7 @@
 #include "common/Exceptions.h"
 
 enum class TraversalOrder { KLR, KRL, LRK, LKR, RLK, RKL };
-inline std::string OrderTokens(TraversalOrder o) {
+inline std::string TraversalOrderToString(TraversalOrder o) {
     switch (o) {
     case TraversalOrder::KLR:
         return "KLR";

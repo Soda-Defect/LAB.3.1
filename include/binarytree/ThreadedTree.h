@@ -24,7 +24,7 @@ template <class K, class T> struct ThreadedTree {
 
     template <class Visit, class Transition>
     void Traverse(Visit visit, Transition transition) const {
-        const auto tokens = OrderTokens(order);
+        const auto tokens = TraversalOrderToString(order);
         const int count = nodes.GetSize();
         long long transitionsLeft = 3LL * count;
         const auto follow = [&](int from, int to, ThreadMove move) {
@@ -38,7 +38,7 @@ template <class K, class T> struct ThreadedTree {
         int index = first;
         for (int i = 0; i < count; ++i) {
             visit(index, LinkAt(index));
-            index = Next(index, tokens, follow);
+            index = FindNextNodeIndex(index, tokens, follow);
         }
         if (index != -1)
             throw OperationException("Обнаружен цикл в прошивке");
@@ -61,7 +61,7 @@ template <class K, class T> struct ThreadedTree {
         return nodes.At(index);
     }
 
-    static int Child(const ThreadLink<K, T> &link, char side) {
+    static int GetChildIndex(const ThreadLink<K, T> &link, char side) {
         if (side == 'L')
             return link.leftIsThread ? -1 : link.left;
         return link.rightIsThread ? -1 : link.right;
@@ -72,13 +72,13 @@ template <class K, class T> struct ThreadedTree {
     }
 
     template <class Follow>
-    int FirstInSubtree(int index, const std::string &tokens, const Follow &follow) const {
+    int FindFirstNodeIndexInSubtree(int index, const std::string &tokens, const Follow &follow) const {
         while (true) {
             const auto &link = LinkAt(index);
             for (char token : tokens) {
                 if (token == 'K')
                     return index;
-                const int child = Child(link, token);
+                const int child = GetChildIndex(link, token);
                 if (child != -1) {
                     follow(index, child, ChildMove(token));
                     index = child;
@@ -89,7 +89,7 @@ template <class K, class T> struct ThreadedTree {
     }
 
     template <class Follow>
-    int Next(int index, const std::string &tokens, const Follow &follow) const {
+    int FindNextNodeIndex(int index, const std::string &tokens, const Follow &follow) const {
         const auto &current = LinkAt(index);
         if (current.rightIsThread) {
             follow(index, current.right, ThreadMove::RightThread);
@@ -103,24 +103,24 @@ template <class K, class T> struct ThreadedTree {
                 const char token = tokens[i];
                 if (token == 'K')
                     return index;
-                const int child = Child(link, token);
+                const int child = GetChildIndex(link, token);
                 if (child != -1) {
                     follow(index, child, ChildMove(token));
-                    return FirstInSubtree(child, tokens, follow);
+                    return FindFirstNodeIndexInSubtree(child, tokens, follow);
                 }
             }
             const int parent = link.parent;
             if (parent == -1)
                 return -1;
             const auto &parentLink = LinkAt(parent);
-            completed = Child(parentLink, 'L') == index ? 'L' : 'R';
+            completed = GetChildIndex(parentLink, 'L') == index ? 'L' : 'R';
             follow(index, parent, ThreadMove::Parent);
             index = parent;
         }
     }
 
     template <class NodeType>
-    static ThreadedTree FromNodes(const DynamicArray<const NodeType *> &sourceNodes,
+    static ThreadedTree BuildFromNodes(const DynamicArray<const NodeType *> &sourceNodes,
                                   TraversalOrder order) {
         const int count = sourceNodes.GetSize();
         ThreadedTree result;

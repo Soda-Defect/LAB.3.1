@@ -40,9 +40,9 @@ struct TreeFormat {
             *seen = true;
         }
     }
-    static std::string ForOrder(TraversalOrder order) {
+    static std::string CreateFormatForOrder(TraversalOrder order) {
         std::string s;
-        for (char c : OrderTokens(order)) {
+        for (char c : TraversalOrderToString(order)) {
             s += '(';
             s += c;
             s += ')';

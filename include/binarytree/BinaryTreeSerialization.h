@@ -7,7 +7,7 @@
 
 template <class K, class T, class Compare>
 void BinaryTree<K, T, Compare>::ValidateReadTree() const {
-    if (!ValidateSearch())
+    if (!IsValidSearchTree())
         throw ParseException(
             "Нарушен порядок дерева поиска или ключи повторяются"
         );
@@ -71,7 +71,7 @@ std::string BinaryTree<K, T, Compare>::ToString(const std::string &format) const
 
 template <class K, class T, class Compare>
 std::string BinaryTree<K, T, Compare>::ToString(TraversalOrder order) const {
-    return ToString(TreeFormat::ForOrder(order));
+    return ToString(TreeFormat::CreateFormatForOrder(order));
 }
 
 template <class K, class T, class Compare>
@@ -125,7 +125,7 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(
 template <class K, class T, class Compare>
 BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(
     const std::string &s, TraversalOrder order, Compare compare) {
-    return FromString(s, TreeFormat::ForOrder(order), compare);
+    return FromString(s, TreeFormat::CreateFormatForOrder(order), compare);
 }
 
 template <class K, class T, class Compare>

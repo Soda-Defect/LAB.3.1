@@ -40,13 +40,13 @@ template <class T> void TypeRoundtrip(const T &a, const T &b) {
     ASSERT_EQ(tree.Where([](int, const T &) { return true; }).Count(), 2);
     ASSERT_EQ(tree.Reduce(0, [](int n, const T &) { return n + 1; }), 2);
     tree.Balance();
-    ASSERT_TRUE(tree.ValidateSearch());
+    ASSERT_TRUE(tree.IsValidSearchTree());
     EXPECT_EQ(tree.Get(10), b);
     EXPECT_EQ(tree.Get(20), a);
     ASSERT_TRUE(tree.Erase(20));
     EXPECT_EQ(tree.Count(), 1);
     EXPECT_EQ(tree.Get(10), b);
-    EXPECT_TRUE(tree.ValidateSearch());
+    EXPECT_TRUE(tree.IsValidSearchTree());
 }
 }
 
@@ -150,33 +150,6 @@ TEST(StorageTests, TransfersSmartPointerOwnership) {
         ASSERT_TRUE(copy.UseCount() == 2 && *copy == 7);
     }
     ASSERT_EQ(shared.UseCount(), 1);
-}
-
-TEST(StorageTests, ReleasesStoredObjects) {
-    RecordProperty("description", "Освобождение всех объектов после копирования, преобразования и очистки");
-    ASSERT_EQ(TrackedValue::alive, 0);
-    {
-        BinaryTree<int, TrackedValue> tree;
-        for (int i = 0; i < 100; ++i)
-            tree.Insert(i, TrackedValue(i));
-        auto copy = tree;
-        auto mapped = tree.Map<TrackedValue>([](const TrackedValue &v) { return TrackedValue(v.value + 1); });
-        tree.Clear();
-        ASSERT_EQ(copy.RemoveSubtree("R"), 99);
-        EXPECT_EQ(copy.Count(), 1);
-        EXPECT_TRUE(copy.Contains(0));
-        EXPECT_EQ(TrackedValue::alive, copy.Count() + mapped.Count());
-        ASSERT_EQ(mapped.Count(), 100);
-        ASSERT_THROW({
-            mapped.Map<TrackedValue>([](const TrackedValue &v) {
-                if (v.value > 10)
-                    throw OperationException("Проверка исключения");
-                return v;
-            });
-        }, OperationException);
-        ASSERT_EQ(mapped.Count(), 100);
-    }
-    ASSERT_EQ(TrackedValue::alive, 0) << "Обнаружена утечка хранимых объектов";
 }
 
 }

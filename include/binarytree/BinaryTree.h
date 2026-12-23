@@ -8,7 +8,7 @@
 #include <utility>
 #include "containers/DynamicArray.h"
 #include "containers/LinkedList.h"
-#include "common/ValueLess.h"
+#include "common/KeyLess.h"
 #include "containers/ICollection.h"
 #include "TraversalOrder.h"
 #include "smart_pointer/UnqPtr.h"
@@ -17,7 +17,7 @@
 #include "ThreadedTree.h"
 #include "BinaryTreeAlgorithms.h"
 
-template <class K, class T, class Compare = ValueLess<K>>
+template <class K, class T, class Compare = KeyLess<K>>
 class BinaryTree : public ICollection<K, T> {
   private:
     template <class, class, class> friend class BinaryTree; 
@@ -34,28 +34,9 @@ class BinaryTree : public ICollection<K, T> {
     bool EqualKey(const K &a, const K &b) const {
         return !less_(a, b) && !less_(b, a);
     }
-    void CheckUniqueSortedKeys(const DynamicArray<const Node *> &nodes) const {
-        for (int i = 1; i < nodes.GetSize(); ++i) {
-            if (EqualKey(nodes.At(i - 1)->key, nodes.At(i)->key))
-                throw OperationException("Ключ уже существует");
-        }
-    }
     void ValidateReadTree() const;
-    UnqPtr<Node> DetachSubtree(const std::string &path) {
-        auto slot = std::ref(root_);
-        for (char step : path) {
-            if (!slot.get())
-                throw PathException("Путь проходит через отсутствующий узел");
-            auto &node = *slot.get();
-            slot = std::ref(step == 'L' ? node.left : node.right);
-        }
-        if (!slot.get())
-            throw PathException("Узел не существует");
-        return std::move(slot.get());
-    }
-
     template <class U, class F>
-    BinaryTree<K, U, Compare> CopyTransformSubtree(const Node *source, F &&function) const {
+    BinaryTree<K, U, Compare> CopySubtreeWithTransformation(const Node *source, F &&function) const {
         BinaryTree<K, U, Compare> result(less_);
         using ResultNode = typename BinaryTree<K, U, Compare>::Node;
         LinkedList<std::pair<const Node &, UnqPtr<ResultNode> &>> stack;
@@ -72,26 +53,11 @@ class BinaryTree : public ICollection<K, T> {
         }
         return result;
     }
-
-    static BinaryTree BuildBalancedTreeFromNodes(const DynamicArray<const Node *> &nodes, const Compare &less, bool checkUnique) {
-        BinaryTree tree(less);
-        if (nodes.is_empty())
-            return tree;
-        DynamicArray<const Node *> sorted(nodes);
-        std::sort(&sorted[0], &sorted[0] + sorted.GetSize(),
-                    [&](const Node *a, const Node *b) { return less(a->key, b->key); });
-        if (checkUnique)
-            tree.CheckUniqueSortedKeys(sorted);
-        tree.root_ = BuildBalancedNodes<Node>(sorted, 0, sorted.GetSize());
-        tree.countNodes = sorted.GetSize();
-        return tree;
-    }
-
   public:
     explicit BinaryTree(Compare compare = Compare{})
         : less_(compare) {}
     BinaryTree(const BinaryTree &other)
-        : BinaryTree(other.CopyTransformSubtree<T>(other.root_.Get(),
+        : BinaryTree(other.CopySubtreeWithTransformation<T>(other.root_.Get(),
                     [](const T &value) -> const T & { return value; })) {}
     BinaryTree(BinaryTree &&other) noexcept
         : root_(std::move(other.root_)), countNodes(other.countNodes), less_(std::move(other.less_)) {
@@ -123,7 +89,7 @@ class BinaryTree : public ICollection<K, T> {
         countNodes = 0;
     }
 
-    const Node &NodeAt(const std::string &path) const {
+    const Node &GetNodeByPath(const std::string &path) const {
         const auto canonical = ResolvePath("", path);
         const Node *n = root_.Get();
         for (char c : canonical) {
@@ -136,8 +102,8 @@ class BinaryTree : public ICollection<K, T> {
         return *n;
     }
     const T &ValueAtRelativePath(const std::string &base, const std::string &relative) const {
-        NodeAt(base);
-        return NodeAt(ResolvePath(base, relative)).value;
+        GetNodeByPath(base);
+        return GetNodeByPath(ResolvePath(base, relative)).value;
     }
     void Add(const K &key, const T &value) override {
         Insert(key, value);
@@ -158,11 +124,11 @@ class BinaryTree : public ICollection<K, T> {
         *slot = make_unq<Node>(key, value);
         ++countNodes;
     }
-    DynamicArray<const Node *> Nodes(TraversalOrder order = TraversalOrder::KLR) const {
+    DynamicArray<const Node *> GetNodes(TraversalOrder order = TraversalOrder::KLR) const {
         DynamicArray<const Node *> result(countNodes);
         if (!root_)
             return result;
-        const std::string tokens = OrderTokens(order);
+        const std::string tokens = TraversalOrderToString(order);
         int out = 0;
         LinkedList<std::pair<const Node *, bool>> stack;
         stack.push_back({root_.Get(), false});
@@ -208,7 +174,7 @@ class BinaryTree : public ICollection<K, T> {
             throw PathException("Ключ не найден");
         node->value = value;
     }
-    std::string FindPath(const K &key) const {
+    std::string FindPathByKey(const K &key) const {
         const auto *node = root_.Get();
         std::string path;
         while (node) {
@@ -246,28 +212,17 @@ class BinaryTree : public ICollection<K, T> {
         --countNodes;
         return true;
     }
-    int RemoveSubtree(const std::string &path) {
-        const int removed = Destroy<Node>(DetachSubtree(ResolvePath("", path)));
-        countNodes -= removed;
-        return removed;
-    }
-    BinaryTree SubtreeAt(const std::string &path) const {
-        return CopyTransformSubtree<T>(&NodeAt(path), [](const T &value) -> const T & { return value; });
-    }
-    BinaryTree Subtree(const K &key) const {
+    BinaryTree ExtractSubtree(const K &key) const {
         const auto *node = FindNode(key);
         if (!node)
             throw PathException("Ключ не найден");
-        return CopyTransformSubtree<T>(node, [](const T &value) -> const T & {return value;});
+        return CopySubtreeWithTransformation<T>(node, [](const T &value) -> const T & {return value;});
     }
     bool ContainsSubtree(const BinaryTree &subtree) const {
         if (subtree.Empty())
             return true;
-        const auto nodes = Nodes();
-        for (int i = 0; i < nodes.GetSize(); ++i)
-            if (AreSubtreesEqual<Node>(nodes.At(i), subtree.root_.Get()))
-                return true;
-        return false;
+        const auto *node = FindNode(subtree.root_->key);
+        return node && AreSubtreesEqual<Node>(node, subtree.root_.Get());
     }
     bool operator==(const BinaryTree &other) const {
         return countNodes == other.countNodes && AreSubtreesEqual<Node>(root_.Get(), other.root_.Get());
@@ -298,36 +253,40 @@ class BinaryTree : public ICollection<K, T> {
         }
         return h;
     }
-    bool ValidateSearch() const {
-        const auto nodes = Nodes(TraversalOrder::LKR);
+    bool IsValidSearchTree() const {
+        const auto nodes = GetNodes(TraversalOrder::LKR);
         for (int i = 1; i < nodes.GetSize(); ++i)
             if (!less_(nodes.At(i - 1)->key, nodes.At(i)->key))
                 return false;
         return true;
     }
     void Balance() {
-        const auto nodes = Nodes(TraversalOrder::LKR);
+        const auto nodes = GetNodes(TraversalOrder::LKR);
         auto root = BuildBalancedNodes<Node>(nodes, 0, nodes.GetSize());
         Destroy<Node>(std::move(root_));
         root_ = std::move(root);
     }
     template <class R>
     BinaryTree<K, R, Compare> Map(const std::function<R(const T&)>& function) const  {
-        return CopyTransformSubtree<R>(root_.Get(), function);
+        return CopySubtreeWithTransformation<R>(root_.Get(), function);
     }
     template <class Predicate>
     BinaryTree Where(Predicate predicate) const {
-        const auto nodes = Nodes();
+        const auto nodes = GetNodes(TraversalOrder::LKR);
         DynamicArray<const Node *> filtered;
-        filtered.Reserve(countNodes);
-        for (int i = 0; i < nodes.GetSize(); ++i)
-            if (predicate(nodes.At(i)->key, nodes.At(i)->value))
+        for (int i = 0; i < nodes.GetSize(); ++i){
+            const auto *node = nodes.At(i);
+            if (predicate(node->key, node->value))
                 filtered.push_back(nodes.At(i));
-        return BuildBalancedTreeFromNodes(filtered, less_, false);
+        }
+        BinaryTree result(less_);
+        result.root_ = BuildBalancedNodes<Node>(filtered, 0, filtered.GetSize());
+        result.countNodes = filtered.GetSize();
+        return result;
     }
     template <class R, class F>
     R Reduce(R initial, F function, TraversalOrder order = TraversalOrder::KLR) const {
-        const auto nodes = Nodes(order);
+        const auto nodes = GetNodes(order);
         for (int i = 0; i < nodes.GetSize(); ++i)
             initial = function(initial, nodes.At(i)->value);
         return initial;
@@ -335,19 +294,32 @@ class BinaryTree : public ICollection<K, T> {
     BinaryTree Merge(const BinaryTree &other) const {
         if (other.countNodes > std::numeric_limits<int>::max() - countNodes)
             throw SizeException("Результат слияния слишком большой");
-        const auto a = Nodes(), b = other.Nodes();
+        const auto a = GetNodes(TraversalOrder::LKR);
+        const auto b = other.GetNodes(TraversalOrder::LKR);
         DynamicArray<const Node *> nodes(countNodes + other.countNodes);
-        for (int i = 0; i < countNodes; ++i)
-            nodes[i] = a.At(i);
-        for (int i = 0; i < other.countNodes; ++i)
-            nodes[countNodes + i] = b.At(i);
-        return BuildBalancedTreeFromNodes(nodes, less_, true);
+        int i = 0, j = 0, k = 0;
+        while (i < a.GetSize() && j < b.GetSize()) {
+            if (less_(a.At(i)->key, b.At(j)->key))
+                nodes[k++] = a.At(i++);
+            else if (less_(b.At(j)->key, a.At(i)->key))
+                nodes[k++] = b.At(j++);
+            else
+                throw OperationException("Ключ уже существует");
+        }
+        while (i < a.GetSize())
+            nodes[k++] = a.At(i++);
+        while (j < b.GetSize())
+            nodes[k++] = b.At(j++);
+        BinaryTree result(less_);
+        result.root_ = BuildBalancedNodes<Node>(nodes, 0, nodes.GetSize());
+        result.countNodes = nodes.GetSize();
+        return result;
     }
     UnqPtr<IEnumerator<T>> GetEnumerator() const override {
         return GetEnumerator(TraversalOrder::KLR);
     }
     UnqPtr<IEnumerator<T>> GetEnumerator(TraversalOrder order) const {
-        const auto nodes = Nodes(order);
+        const auto nodes = GetNodes(order);
         DynamicArray<T> values(nodes.GetSize());
         for (int i = 0; i < nodes.GetSize(); ++i)
             values[i] = nodes.At(i)->value;
@@ -363,7 +335,7 @@ class BinaryTree : public ICollection<K, T> {
     std::string ToParentList() const;
     static BinaryTree FromParentList(const std::string &s, Compare compare = Compare{});
     ThreadedTree<K, T> CreateThreadedTree(TraversalOrder order = TraversalOrder::LKR) const {
-        return ThreadedTree<K, T>::FromNodes(Nodes(order), order);
+        return ThreadedTree<K, T>::BuildFromNodes(GetNodes(order), order);
     }
 };
 

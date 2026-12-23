@@ -71,7 +71,7 @@ TEST(SerializationTests, PreservesSparseSearchTree) {
     IntTree expected;
     for (int key : {8, 4, 6})
         expected.Insert(key, 10 * key);
-    EXPECT_EQ(expected.FindPath(6), "LR");
+    EXPECT_EQ(expected.FindPathByKey(6), "LR");
     EXPECT_EQ(IntTree::FromString(text), expected);
     EXPECT_EQ(IntTree::FromParentList(parents), expected);
 }
@@ -100,10 +100,10 @@ TEST(SerializationTests, ReadsUnorderedParentList) {
     const auto b = IntTree::FromParentList("BT_PAIRS 2 3\n" + Record(2, 0, 'R', 3, 30) +
                                            Record(0, -1, 'K', 2, 20) + Record(1, 0, 'L', 1, 10));
     EXPECT_EQ(b.Count(), 3);
-    EXPECT_TRUE(b.ValidateSearch());
-    EXPECT_EQ(b.NodeAt("").value, 20);
-    EXPECT_EQ(b.NodeAt("L").value, 10);
-    EXPECT_EQ(b.NodeAt("R").value, 30);
+    EXPECT_TRUE(b.IsValidSearchTree());
+    EXPECT_EQ(b.GetNodeByPath("").value, 20);
+    EXPECT_EQ(b.GetNodeByPath("L").value, 10);
+    EXPECT_EQ(b.GetNodeByPath("R").value, 30);
     ASSERT_TRUE(IntTree::FromParentList("BT_PAIRS 2 0\n").Empty());
 }
 
