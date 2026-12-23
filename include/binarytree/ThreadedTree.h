@@ -120,7 +120,7 @@ template <class K, class T> struct ThreadedTree {
     }
 
     template <class NodeType>
-    static ThreadedTree BuildFromNodes(const DynamicArray<const NodeType *> &sourceNodes,
+    static ThreadedTree BuildThreadedTree(const DynamicArray<const NodeType *> &sourceNodes,
                                   TraversalOrder order) {
         const int count = sourceNodes.GetSize();
         ThreadedTree result;

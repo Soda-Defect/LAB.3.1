@@ -151,9 +151,6 @@ class BinaryTree : public ICollection<K, T> {
     void Add(const K &key, const T &value) override {
         Insert(key, value);
     }
-    void Insert(const Node &node) {
-        Insert(node.key, node.value);
-    }
     void Insert(const K &key, const T &value) {
         auto *slot = &root_;
         while (*slot) {
@@ -233,8 +230,6 @@ class BinaryTree : public ICollection<K, T> {
         return Erase(key);
     }
     bool Erase(const K &key) {
-        if (!root_)
-            return false;
         auto *slot = &root_;
         while (*slot && !EqualKey((*slot)->key, key))
             slot = less_(key, (*slot)->key) ? &(*slot)->left : &(*slot)->right;
@@ -274,7 +269,7 @@ class BinaryTree : public ICollection<K, T> {
         return !(*this == other);
     }
     BinaryTree &operator+=(const Node &node) {
-        Insert(node);
+        Insert(node.key, node.value);
         return *this;
     }
     BinaryTree operator+(const BinaryTree &other) const {
@@ -311,8 +306,8 @@ class BinaryTree : public ICollection<K, T> {
         DestroySubtree(std::move(root_));
         root_ = std::move(root);
     }
-    template <class R>
-    BinaryTree<K, R, Compare> Map(const std::function<R(const T&)>& function) const  {
+    template <class R, class F>
+    BinaryTree<K, R, Compare> Map(F function) const  {
         return CopySubtreeWithTransformation<R>(root_.Get(), function);
     }
     template <class Predicate>
@@ -380,7 +375,7 @@ class BinaryTree : public ICollection<K, T> {
     std::string ToParentList() const;
     static BinaryTree FromParentList(const std::string &s, Compare compare = Compare{});
     ThreadedTree<K, T> CreateThreadedTree(TraversalOrder order = TraversalOrder::LKR) const {
-        return ThreadedTree<K, T>::BuildFromNodes(GetNodes(order), order);
+        return ThreadedTree<K, T>::BuildThreadedTree(GetNodes(order), order);
     }
 };
 
