@@ -55,26 +55,21 @@ class BinaryTree : public ICollection<K, T> {
         return std::move(slot.get());
     }
 
-    //Лучше хранить пару. Название плохое у структуры
     template <class U, class F>
     BinaryTree<K, U, Compare> CopySubtree(const Node *source, F &&function) const {
         BinaryTree<K, U, Compare> result(less_);
         using ResultNode = typename BinaryTree<K, U, Compare>::Node;
-        struct Work {
-            const Node &src;
-            UnqPtr<ResultNode> &dst;
-        };
-        LinkedList<Work> stack;
+        LinkedList<std::pair<const Node &, UnqPtr<ResultNode> &>> stack;
         if (source)
             stack.push_back({*source, result.root_});
         while (!stack.IsEmpty()) {
-            auto w = stack.pop_back();
-            w.dst = make_unq<ResultNode>(w.src.key, function(w.src.value));
+            auto [src, dst] = stack.pop_back();
+            dst = make_unq<ResultNode>(src.key, function(src.value));
             ++result.countNodes;
-            if (w.src.right)
-                stack.push_back({*w.src.right, w.dst->right});
-            if (w.src.left)
-                stack.push_back({*w.src.left, w.dst->left});
+            if (src.right)
+                stack.push_back({*src.right, dst->right});
+            if (src.left)
+                stack.push_back({*src.left, dst->left});
         }
         return result;
     }
@@ -323,20 +318,16 @@ class BinaryTree : public ICollection<K, T> {
     int Height() const {
         if (!root_)
             return 0;
-        struct Work {
-            const Node *n = nullptr;
-            int depth = 0;
-        };
-        LinkedList<Work> stack;
+        LinkedList<std::pair<const Node *, int>> stack;
         stack.push_back({root_.Get(), 1});
         int h = 0;
         while (!stack.IsEmpty()) {
-            auto w = stack.pop_back();
-            h = std::max(h, w.depth);
-            if (w.n->left)
-                stack.push_back({w.n->left.Get(), w.depth + 1});
-            if (w.n->right)
-                stack.push_back({w.n->right.Get(), w.depth + 1});
+            const auto [node, depth] = stack.pop_back();
+            h = std::max(h, depth);
+            if (node->left)
+                stack.push_back({node->left.Get(), depth + 1});
+            if (node->right)
+                stack.push_back({node->right.Get(), depth + 1});
         }
         return h;
     }

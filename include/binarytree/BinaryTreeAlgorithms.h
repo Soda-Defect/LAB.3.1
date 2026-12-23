@@ -1,6 +1,8 @@
 #ifndef BINARYTREEALGORITHMS_H
 #define BINARYTREEALGORITHMS_H
 
+#include <utility>
+
 template <class NodeType>
 int Destroy(UnqPtr<NodeType> root) noexcept {
     int removed = 0;
@@ -21,23 +23,19 @@ int Destroy(UnqPtr<NodeType> root) noexcept {
 
 template <class NodeType>
 bool SameNodes(const NodeType *a, const NodeType *b) {
-    struct Pair {
-        const NodeType *a = nullptr;
-        const NodeType *b = nullptr;
-    };
-    LinkedList<Pair> stack;
+    LinkedList<std::pair<const NodeType *, const NodeType *>> stack;
     stack.push_back({a, b});
     while (!stack.IsEmpty()) {
-        const auto p = stack.pop_back();
-        if (!p.a || !p.b) {
-            if (p.a != p.b)
+        const auto [first, second] = stack.pop_back();
+        if (!first || !second) {
+            if (first != second)
                 return false;
             continue;
         }
-        if (!(p.a->key == p.b->key) || !(p.a->value == p.b->value))
+        if (!(first->key == second->key) || !(first->value == second->value))
             return false;
-        stack.push_back({p.a->left.Get(), p.b->left.Get()});
-        stack.push_back({p.a->right.Get(), p.b->right.Get()});
+        stack.push_back({first->left.Get(), second->left.Get()});
+        stack.push_back({first->right.Get(), second->right.Get()});
     }
     return true;
 }

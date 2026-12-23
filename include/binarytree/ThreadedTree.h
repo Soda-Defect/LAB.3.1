@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <utility>
 #include "containers/DynamicArray.h"
 #include "TraversalOrder.h"
 
@@ -130,20 +131,16 @@ template <class K, class T> struct ThreadedTree {
         result.first = 0;
         result.last = count - 1;
 
-        struct Address {
-            const NodeType *ptr = nullptr;
-            int index = -1;
-        };
-        DynamicArray<Address> sorted(count);
+        DynamicArray<std::pair<const NodeType *, int>> sorted(count);
         for (int i = 0; i < count; ++i)
             sorted[i] = {sourceNodes.At(i), i};
         const std::less<const NodeType *> before;
         std::sort(&sorted[0], &sorted[0] + count,
-                  [&](const Address &a, const Address &b) { return before(a.ptr, b.ptr); });
+                  [&](const auto &a, const auto &b) { return before(a.first, b.first); });
         auto indexOf = [&](const NodeType *ptr) {
             const auto *found = std::lower_bound(&sorted[0], &sorted[0] + count, ptr,
-                [&](const Address &a, const NodeType *b) { return before(a.ptr, b); });
-            return found->index;
+                [&](const auto &a, const NodeType *b) { return before(a.first, b); });
+            return found->second;
         };
 
         for (int i = 0; i < count; ++i) {
