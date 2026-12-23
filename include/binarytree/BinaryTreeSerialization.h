@@ -52,7 +52,7 @@ std::string BinaryTree<K, T, Compare>::ToString(const std::string &format) const
         for (; group < 3; ++group) {
             result += f.open[group];
             if (f.token[group] == 'K') {
-                const auto payload = ValueCodec<Entry>::Encode({node.key, node.value});
+                const auto payload = EncodeNodeData(node.key, node.value);
                 result += std::to_string(payload.size()) + ":" + payload;
             } else {
                 const auto &child = f.token[group] == 'L' ? node.left : node.right;
@@ -98,9 +98,7 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(
         for (; group < 3; ++group) {
             Expect(s, pos, f.open[group]);
             if (f.token[group] == 'K') {
-                const auto entry = ValueCodec<Entry>::Decode(ReadPayload(s, pos));
-                node.key = entry.key;
-                node.value = entry.value;
+                DecodeNodeData(ReadPayload(s, pos), node.key, node.value);
             } else {
                 if (pos >= s.size())
                     throw ParseException("Дерево записано не полностью");
@@ -145,7 +143,7 @@ std::string BinaryTree<K, T, Compare>::ToParentList() const {
     int end = 1;
     for (int i = 0; i < end; ++i) {
         const auto item = queue.At(i);
-        const auto value = ValueCodec<Entry>::Encode({item.n->key, item.n->value});
+        const auto value = EncodeNodeData(item.n->key, item.n->value);
         out += std::to_string(i) + " " + std::to_string(item.parent) + " " + item.side + " " +
                std::to_string(value.size()) + ":" + value + "\n";
         if (item.n->left)
@@ -168,7 +166,7 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromParentList(
     if (input.get() != '\n')
         throw ParseException("После заголовка ожидался перевод строки");
     struct Record {
-        Entry entry{};
+        std::string payload;
         int left = -1, right = -1;
         bool seen = false;
     };
@@ -186,7 +184,7 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromParentList(
         if (position < 0)
             throw ParseException("Отсутствует значение узла");
         std::size_t pos = static_cast<std::size_t>(position);
-        records[id].entry = ValueCodec<Entry>::Decode(ReadPayload(s, pos));
+        records[id].payload = ReadPayload(s, pos);
         Expect(s, pos, '\n');
         input.seekg(static_cast<std::streamoff>(pos));
         records[id].seen = true;
@@ -215,8 +213,9 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromParentList(
     while (!stack.IsEmpty()) {
         auto [id, slot] = stack.pop_back();
         const auto &r = records[id];
-        slot = make_unq<Node>(r.entry.key, r.entry.value);
+        slot = make_unq<Node>();
         ++tree.countNodes;
+        DecodeNodeData(r.payload, slot->key, slot->value);
         if (r.right != -1)
             stack.push_back({r.right, slot->right});
         if (r.left != -1)

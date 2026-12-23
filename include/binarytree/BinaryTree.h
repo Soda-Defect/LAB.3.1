@@ -35,9 +35,9 @@ class BinaryTree : public ICollection<K, T> {
     bool EqualKey(const K &a, const K &b) const {
         return !less_(a, b) && !less_(b, a);
     }
-    void CheckUniqueEntries(const DynamicArray<Entry> &entries) const {
-        for (int i = 1; i < entries.GetSize(); ++i) {
-            if (EqualKey(entries.At(i - 1).key, entries.At(i).key))
+    void CheckUniqueNodes(const DynamicArray<const Node *> &nodes) const {
+        for (int i = 1; i < nodes.GetSize(); ++i) {
+            if (EqualKey(nodes.At(i - 1)->key, nodes.At(i)->key))
                 throw OperationException("Ключ уже существует");
         }
     }
@@ -79,15 +79,15 @@ class BinaryTree : public ICollection<K, T> {
         return result;
     }
 
-    static BinaryTree BuildFromEntries(const DynamicArray<Entry> &values, const Compare &less, bool checkUnique) {
+    static BinaryTree BuildFromNodes(const DynamicArray<const Node *> &nodes, const Compare &less, bool checkUnique) {
         BinaryTree tree(less);
-        if (values.is_empty())
+        if (nodes.is_empty())
             return tree;
-        DynamicArray<Entry> sorted(values);
+        DynamicArray<const Node *> sorted(nodes);
         std::sort(&sorted[0], &sorted[0] + sorted.GetSize(),
-                    [&](const Entry &a, const Entry &b) { return less(a.key, b.key); });
+                    [&](const Node *a, const Node *b) { return less(a->key, b->key); });
         if (checkUnique)
-            tree.CheckUniqueEntries(sorted);
+            tree.CheckUniqueNodes(sorted);
         tree.root_ = BuildBalancedNodes<Node>(sorted, 0, sorted.GetSize());
         tree.countNodes = sorted.GetSize();
         return tree;
@@ -152,8 +152,8 @@ class BinaryTree : public ICollection<K, T> {
     void Add(const K &key, const T &value) override {
         Insert(key, value);
     }
-    void Insert(const Entry &entry) {
-        Insert(entry.key, entry.value);
+    void Insert(const Node &node) {
+        Insert(node.key, node.value);
     }
     void Insert(const K &key, const T &value) {
         auto *slot = &root_;
@@ -202,13 +202,6 @@ class BinaryTree : public ICollection<K, T> {
             result[i] = nodes.At(i)->value;
         return result;
     }
-    DynamicArray<Entry> Entries(TraversalOrder order = TraversalOrder::KLR) const {
-        const auto nodes = Nodes(order);
-        DynamicArray<Entry> result(countNodes);
-        for (int i = 0; i < countNodes; ++i)
-            result[i] = {nodes.At(i)->key, nodes.At(i)->value};
-        return result;
-    }
     DynamicArray<K> Keys(TraversalOrder order = TraversalOrder::KLR) const {
         const auto nodes = Nodes(order);
         DynamicArray<K> result(countNodes);
@@ -216,25 +209,20 @@ class BinaryTree : public ICollection<K, T> {
             result[i] = nodes.At(i)->key;
         return result;
     }
-    DynamicArray<Entry> LevelEntries() const {
-        DynamicArray<Entry> result(countNodes);
+    DynamicArray<const Node *> LevelNodes() const {
+        DynamicArray<const Node *> result(countNodes);
         if (!root_)
             return result;
-        DynamicArray<const Node *> queue(countNodes);
-        queue[0] = root_.Get();
+        result[0] = root_.Get();
         int end = 1;
         for (int i = 0; i < end; ++i) {
-            const auto *n = queue.At(i);
-            result[i] = {n->key, n->value};
+            const auto *n = result.At(i);
             if (n->left)
-                queue[end++] = n->left.Get();
+                result[end++] = n->left.Get();
             if (n->right)
-                queue[end++] = n->right.Get();
+                result[end++] = n->right.Get();
         }
         return result;
-    }
-    static BinaryTree FromLevelOrder(const DynamicArray<Entry> &values, Compare less = Compare{}) {
-        return BuildFromEntries(values, less, true);
     }
 
     const Node *FindNode(const K &key) const {
@@ -325,8 +313,8 @@ class BinaryTree : public ICollection<K, T> {
     bool operator!=(const BinaryTree &other) const {
         return !(*this == other);
     }
-    BinaryTree &operator+=(const Entry &entry) {
-        Insert(entry);
+    BinaryTree &operator+=(const Node &node) {
+        Insert(node);
         return *this;
     }
     BinaryTree operator+(const BinaryTree &other) const {
@@ -353,15 +341,15 @@ class BinaryTree : public ICollection<K, T> {
         return h;
     }
     bool ValidateSearch() const {
-        const auto v = Keys(TraversalOrder::LKR);
-        for (int i = 1; i < v.GetSize(); ++i)
-            if (!less_(v.At(i - 1), v.At(i)))
+        const auto nodes = Nodes(TraversalOrder::LKR);
+        for (int i = 1; i < nodes.GetSize(); ++i)
+            if (!less_(nodes.At(i - 1)->key, nodes.At(i)->key))
                 return false;
         return true;
     }
     void Balance() {
-        auto values = Entries(TraversalOrder::LKR);
-        auto root = BuildBalancedNodes<Node>(values, 0, values.GetSize());
+        const auto nodes = Nodes(TraversalOrder::LKR);
+        auto root = BuildBalancedNodes<Node>(nodes, 0, nodes.GetSize());
         Destroy<Node>(std::move(root_));
         root_ = std::move(root);
     }
@@ -371,13 +359,13 @@ class BinaryTree : public ICollection<K, T> {
     }
     template <class Predicate>
     BinaryTree Where(Predicate predicate) const {
-        const auto values = Entries();
-        DynamicArray<Entry> filtered;
+        const auto nodes = Nodes();
+        DynamicArray<const Node *> filtered;
         filtered.Reserve(countNodes);
-        for (int i = 0; i < values.GetSize(); ++i)
-            if (predicate(values.At(i).key, values.At(i).value))
-                filtered.push_back(values.At(i));
-        return BuildFromEntries(filtered, less_, false);
+        for (int i = 0; i < nodes.GetSize(); ++i)
+            if (predicate(nodes.At(i)->key, nodes.At(i)->value))
+                filtered.push_back(nodes.At(i));
+        return BuildFromNodes(filtered, less_, false);
     }
     template <class R, class F>
     R Reduce(R initial, F function, TraversalOrder order = TraversalOrder::KLR) const {
@@ -389,19 +377,19 @@ class BinaryTree : public ICollection<K, T> {
     BinaryTree Merge(const BinaryTree &other) const {
         if (other.countNodes > std::numeric_limits<int>::max() - countNodes)
             throw SizeException("Результат слияния слишком большой");
-        const auto a = Entries(), b = other.Entries();
-        DynamicArray<Entry> values(countNodes + other.countNodes);
+        const auto a = Nodes(), b = other.Nodes();
+        DynamicArray<const Node *> nodes(countNodes + other.countNodes);
         for (int i = 0; i < countNodes; ++i)
-            values[i] = a.At(i);
+            nodes[i] = a.At(i);
         for (int i = 0; i < other.countNodes; ++i)
-            values[countNodes + i] = b.At(i);
-        return FromLevelOrder(values, less_);
+            nodes[countNodes + i] = b.At(i);
+        return BuildFromNodes(nodes, less_, true);
     }
-    UnqPtr<IEnumerator<Entry>> GetEnumerator() const override {
+    UnqPtr<IEnumerator<T>> GetEnumerator() const override {
         return GetEnumerator(TraversalOrder::KLR);
     }
-    UnqPtr<IEnumerator<Entry>> GetEnumerator(TraversalOrder order) const {
-        return make_unq<TreeEnumerator<Entry>>(Entries(order));
+    UnqPtr<IEnumerator<T>> GetEnumerator(TraversalOrder order) const {
+        return make_unq<TreeEnumerator<T>>(Values(order));
     }
 
     std::string ToString(const std::string &format = "{K}(L)[R]") const;

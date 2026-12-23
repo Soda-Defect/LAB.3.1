@@ -43,13 +43,6 @@ template <class K, class T> struct ThreadedTree {
             throw OperationException("Обнаружен цикл в прошивке");
     }
 
-    DynamicArray<KeyValue<K, T>> Entries() const {
-        DynamicArray<KeyValue<K, T>> result(nodes.GetSize());
-        int position = 0;
-        Traverse([&](int, const auto &link) { result[position++] = {link.key, link.value}; },
-                 [](int, int, ThreadMove) {});
-        return result;
-    }
     DynamicArray<T> Values() const {
         DynamicArray<T> result(nodes.GetSize());
         int position = 0;

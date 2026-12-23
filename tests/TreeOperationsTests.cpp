@@ -17,25 +17,23 @@ TEST(TreeOperationsTests, EmptyTree) {
     ASSERT_THROW(t.AtPath(""), PathException);
 }
 
-TEST(TreeOperationsTests, BuildsBalancedTreeFromUnsortedEntries) {
-    RecordProperty("description", "Построение сбалансированного дерева поиска из неупорядоченных пар");
-    using Tree = BinaryTree<int, int>;
-    DynamicArray<Tree::Entry> input;
+TEST(TreeOperationsTests, BalancesTreeAfterUnsortedInsertions) {
+    RecordProperty("description", "Балансировка дерева поиска после неупорядоченных вставок");
+    BinaryTree<int, int> tree;
     for (int key : {14, 6, 8, 2, 10, 4, 12})
-        input.push_back({key, -key});
-
-    const auto tree = Tree::FromLevelOrder(input);
+        tree.Insert(key, -key);
+    tree.Balance();
     ASSERT_TRUE(tree.ValidateSearch());
     EXPECT_EQ(tree.Count(), 7);
     EXPECT_EQ(tree.Height(), 3);
     EXPECT_EQ(tree.AtPath("LR"), -6);
     EXPECT_EQ(tree.AtPath("RR"), -14);
-    const auto levels = tree.LevelEntries();
+    const auto levels = tree.LevelNodes();
     const int expected[] = {8, 4, 12, 2, 6, 10, 14};
     ASSERT_EQ(levels.GetSize(), 7);
     for (int i = 0; i < levels.GetSize(); ++i) {
-        EXPECT_EQ(levels.At(i).key, expected[i]);
-        EXPECT_EQ(levels.At(i).value, -expected[i]);
+        EXPECT_EQ(levels.At(i)->key, expected[i]);
+        EXPECT_EQ(levels.At(i)->value, -expected[i]);
     }
 }
 
@@ -131,13 +129,19 @@ TEST(TreeOperationsTests, MergesTrees) {
     ASSERT_THROW(a + b, OperationException);
     ASSERT_TRUE(a == Example() && b.Count() == 7 && b.Get(8) == -8);
     ASSERT_EQ((a + BinaryTree<int, int>{}).Count(), 7);
-    a += {42, 42};
-    ASSERT_THROW((a += {42, 100}), OperationException);
+    BinaryTree<int, int> source;
+    source.Insert(42, 42);
+    source.Insert(41, 410);
+    a += source.NodeAt("");
+    source.SetValue(42, 100);
+    ASSERT_THROW((a += source.NodeAt("")), OperationException);
+    EXPECT_EQ(a.Get(42), 42);
+    EXPECT_FALSE(a.Contains(41));
     ASSERT_TRUE(a.Contains(42));
     ASSERT_NE(a, Example());
 }
 
-TEST(TreeOperationsTests, MatchesFullSubtreeEntry) {
+TEST(TreeOperationsTests, MatchesFullSubtreeNode) {
     RecordProperty("description", "Вхождение поддерева учитывает ключи, данные и форму");
     auto tree = Example();
     auto subtree = tree.Subtree(4);

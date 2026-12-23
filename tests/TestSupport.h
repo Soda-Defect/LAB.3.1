@@ -20,10 +20,10 @@ void ExpectSame(const DynamicArray<T> &actual, const DynamicArray<T> &expected) 
 }
 inline BinaryTree<int, int> Example() {
     int a[] = {8, 4, 12, 2, 6, 10, 14};
-    DynamicArray<KeyValue<int, int>> values(7);
-    for (int i = 0; i < 7; ++i)
-        values[i] = {a[i], a[i]};
-    return BinaryTree<int, int>::FromLevelOrder(values);
+    BinaryTree<int, int> tree;
+    for (int key : a)
+        tree.Insert(key, key);
+    return tree;
 }
 }
 

@@ -3,7 +3,7 @@
 
 #include "containers/IEnumerable.h"
 
-template <class K, class V> class ICollection : public IEnumerable<KeyValue<K, V>> {
+template <class K, class V> class ICollection : public IEnumerable<V> {
   public:
     virtual void Add(const K &key, const V &value) = 0;
     virtual bool Remove(const K &key) = 0;

@@ -105,27 +105,36 @@ TEST(TraversalTests, HandlesEmptyThreadAndEnumeratorState) {
     int n = 0;
     while (e->MoveNext()) {
         ++n;
-        ASSERT_TRUE(e->Current().key == 2 * n && e->Current().value == 2 * n);
+        ASSERT_EQ(e->Current(), 2 * n);
     }
     ASSERT_TRUE(n == 7 && !e->MoveNext());
     ASSERT_THROW(e->Current(), IndexOutOFBoundsException);
     e->Reset();
-    ASSERT_TRUE(e->MoveNext() && e->Current().key == 2);
+    ASSERT_TRUE(e->MoveNext() && e->Current() == 2);
 }
 
 TEST(TraversalTests, PreservesSnapshotsAfterChanges) {
-    RecordProperty("description", "Снимки пар перечислителя и прошивки независимы от дерева");
+    RecordProperty("description", "Снимки значений перечислителя и узлов прошивки независимы от дерева");
     BinaryTree<int, std::string> tree;
     tree.Insert(7, "семь");
     tree.Insert(1, "один");
     auto enumerator = tree.GetEnumerator();
     auto threaded = tree.Thread();
-    const auto entries = tree.Entries(TraversalOrder::LKR);
+    const auto keys = tree.Keys(TraversalOrder::LKR);
+    const auto values = tree.Values(TraversalOrder::LKR);
     tree.SetValue(7, "изменено");
     tree.Clear();
-    ASSERT_TRUE(enumerator->MoveNext() && enumerator->Current().key == 7 &&
-          enumerator->Current().value == "семь");
-    ExpectSame(threaded.Entries(), entries);
+    ASSERT_TRUE(enumerator->MoveNext() && enumerator->Current() == "семь");
+    ASSERT_TRUE(enumerator->MoveNext() && enumerator->Current() == "один");
+    ASSERT_FALSE(enumerator->MoveNext());
+    int position = 0;
+    threaded.Traverse([&](int, const auto &link) {
+        ASSERT_LT(position, keys.GetSize());
+        EXPECT_EQ(link.key, keys.At(position));
+        EXPECT_EQ(link.value, values.At(position));
+        ++position;
+    }, [](int, int, ThreadMove) {});
+    EXPECT_EQ(position, keys.GetSize());
 }
 
 }

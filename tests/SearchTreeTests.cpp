@@ -112,13 +112,9 @@ TEST(SearchTreeTests, RejectsDuplicateKeysAcceptsEqualValues) {
     ICollection<int, std::string> &collection = tree;
     ASSERT_THROW(collection.Add(2, "другие данные"), OperationException);
     ASSERT_TRUE(tree.Count() == 2 && tree.Get(2) == "одинаково" && tree.Get(5) == "одинаково");
-    const auto entries = tree.LevelEntries();
-    DynamicArray<BinaryTree<int, std::string>::Entry> input(3);
-    input[0] = entries.At(0);
-    input[1] = entries.At(1);
-    input[2] = {5, "другие данные"};
-    ASSERT_THROW(tree = tree.FromLevelOrder(input), OperationException);
-    ExpectSame(tree.LevelEntries(), entries);
+    const auto before = tree;
+    ASSERT_THROW(tree.Insert(5, "другие данные"), OperationException);
+    EXPECT_EQ(tree, before);
 }
 
 TEST(SearchTreeTests, MovesSuccessorPairOnErase) {
@@ -161,9 +157,11 @@ TEST(SearchTreeTests, PreservesPairsAcrossOperations) {
     BinaryTree<int, int> tree;
     for (int i = 0; i < 80; ++i)
         tree.Insert(i, 1000 - i);
-    const auto pairs = tree.Entries(TraversalOrder::LKR);
+    const auto keys = tree.Keys(TraversalOrder::LKR);
+    const auto values = tree.Values(TraversalOrder::LKR);
     tree.Balance();
-    ExpectSame(pairs, tree.Entries(TraversalOrder::LKR));
+    ExpectSame(keys, tree.Keys(TraversalOrder::LKR));
+    ExpectSame(values, tree.Values(TraversalOrder::LKR));
     auto copy = tree;
     copy.SetValue(20, 1);
     ASSERT_TRUE(tree.Get(20) == 980 && copy.Get(20) == 1);

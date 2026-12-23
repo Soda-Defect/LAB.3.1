@@ -50,7 +50,7 @@ TEST(StressTests, HandlesDeepChain) {
     const int n = 20000;
     std::string s;
     for (int i = 0; i < n; ++i) {
-        const auto pair = ValueCodec<KeyValue<int, int>>::Encode({i, 1});
+        const auto pair = EncodeNodeData(i, 1);
         s += "{" + std::to_string(pair.size()) + ":" + pair + "}(#)[";
     }
     s += "#";
@@ -68,10 +68,15 @@ TEST(StressTests, HandlesDeepChain) {
 
 TEST(StressTests, HandlesHundredThousandNodes) {
     RecordProperty("description", "Сбалансированное дерево поиска из 100 000 узлов");
-    DynamicArray<KeyValue<int, int>> values(100000);
-    for (int i = 0; i < values.GetSize(); ++i)
-        values[i] = {i, i};
-    auto t = BinaryTree<int, int>::FromLevelOrder(values);
+    DynamicArray<int> keys(100000);
+    for (int i = 0; i < keys.GetSize(); ++i)
+        keys[i] = i;
+    std::mt19937 rng(12345);
+    std::shuffle(&keys[0], &keys[0] + keys.GetSize(), rng);
+    BinaryTree<int, int> t;
+    for (int i = 0; i < keys.GetSize(); ++i)
+        t.Insert(keys.At(i), keys.At(i));
+    t.Balance();
     ASSERT_TRUE(t.Count() == 100000 && t.Height() == 17);
     ASSERT_TRUE(t.ValidateSearch());
     ASSERT_EQ(t.Reduce(0LL, [](long long a, int b) { return a + b; }), 4999950000LL);

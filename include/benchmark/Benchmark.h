@@ -20,12 +20,6 @@ RunBenchmark(const DynamicArray<int> &sizes,
         const int n = sizes.At(j);
         if (n < 1 || n > 100000000)
             throw SizeException("Размеры для замеров должны быть от 1 до 100 000 000");
-        DynamicArray<KeyValue<int, int>> input(n);
-        for (int i = 0; i < n; ++i) {
-            if (i % 65536 == 0 && cancel && cancel->load())
-                return rows;
-            input[i] = {i, n - 1 - i};
-        }
         BinaryTree<int, int> tree;
         BenchmarkRow row;
         row.count = n;
@@ -36,7 +30,17 @@ RunBenchmark(const DynamicArray<int> &sizes,
                                                              start)
                 .count();
         };
-        row.build = time([&] { tree = BinaryTree<int, int>::FromLevelOrder(input); });
+        row.build = time([&] {
+            auto insertRange = [&](auto &&self, int begin, int end) -> void {
+                if (begin == end || (cancel && cancel->load()))
+                    return;
+                const int mid = begin + (end - begin) / 2;
+                tree.Insert(mid, n - 1 - mid);
+                self(self, begin, mid);
+                self(self, mid + 1, end);
+            };
+            insertRange(insertRange, 0, n);
+        });
         if (cancel && cancel->load())
             break;
         row.find = time([&] {

@@ -60,7 +60,7 @@ TEST(StorageTests, UsesCollectionInterface) {
     ASSERT_EQ(c->Get(9), 900);
     ASSERT_TRUE(c->Contains(9) && c->Count() == 1);
     auto enumerator = c->GetEnumerator();
-    ASSERT_TRUE(enumerator->MoveNext() && enumerator->Current().value == 900);
+    ASSERT_TRUE(enumerator->MoveNext() && enumerator->Current() == 900);
     ASSERT_TRUE(c->Remove(9));
     c->Clear();
 }

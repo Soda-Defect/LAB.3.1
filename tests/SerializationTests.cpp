@@ -5,7 +5,7 @@ namespace {
 using IntTree = BinaryTree<int, int>;
 
 std::string Payload(int key, int value) {
-    const auto pair = ValueCodec<IntTree::Entry>::Encode({key, value});
+    const auto pair = EncodeNodeData(key, value);
     return std::to_string(pair.size()) + ":" + pair;
 }
 
@@ -155,9 +155,10 @@ TEST(SerializationTests, RejectsDuplicateKeys) {
 
 TEST(SerializationTests, RejectsLegacyOrDamagedPairs) {
     RecordProperty("description", "Отклонение старой записи и повреждённых полей пары");
+    int key = 0, value = 0;
     for (const auto &text : {"1:5", "KV1 ", "KV1 1:x1:2", "KV1 1:11:x", "KV1 9:11:2",
                              "KV1 1:11:2extra", "KV1 999999999999999999999:1"})
-        ASSERT_THROW((ValueCodec<KeyValue<int, int>>::Decode(text)), ParseException);
+        ASSERT_THROW(DecodeNodeData(text, key, value), ParseException);
     ASSERT_THROW(IntTree::FromString("{1:5}(#)[#]"), ParseException);
     ASSERT_THROW(IntTree::FromParentList("BT_PAIRS 1 0\n"), ParseException);
 }
