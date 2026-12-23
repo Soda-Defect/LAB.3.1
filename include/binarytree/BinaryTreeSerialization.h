@@ -43,7 +43,7 @@ std::string BinaryTree<K, T, Compare>::ToString(const std::string &format) const
     if (!root_)
         return "#";
     std::string result;
-    LinkedList<std::pair<const Node<K, T> &, int>> stack;
+    LinkedList<std::pair<const Node &, int>> stack;
     stack.push_back({*root_, 0});
     while (!stack.IsEmpty()) {
         auto [node, group] = stack.pop_back();
@@ -86,9 +86,9 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(
     if (s[0] == '#')
         throw ParseException("Лишние символы после дерева");
 
-    tree.root_ = make_unq<Node<K, T>>();
+    tree.root_ = make_unq<Node>();
     ++tree.countNodes;
-    LinkedList<std::pair<Node<K, T> &, int>> stack;
+    LinkedList<std::pair<Node &, int>> stack;
     stack.push_back({*tree.root_, 0});
     std::size_t pos = 0;
     while (!stack.IsEmpty()) {
@@ -108,7 +108,7 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(
                     ++pos;
                 } else {
                     auto &child = f.token[group] == 'L' ? node.left : node.right;
-                    child = make_unq<Node<K, T>>();
+                    child = make_unq<Node>();
                     ++tree.countNodes;
                     stack.push_back({node, group + 1});
                     stack.push_back({*child, 0});
@@ -136,7 +136,7 @@ std::string BinaryTree<K, T, Compare>::ToParentList() const {
     if (!root_)
         return out;
     struct Item {
-        const Node<K, T> *n = nullptr;
+        const Node *n = nullptr;
         int parent = -1;
         char side = 'K';
     };
@@ -210,12 +210,12 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromParentList(
     if (root == -1)
         throw ParseException("Корень отсутствует");
     BinaryTree tree(compare);
-    LinkedList<std::pair<int, UnqPtr<Node<K, T>> &>> stack;
+    LinkedList<std::pair<int, UnqPtr<Node> &>> stack;
     stack.push_back({root, tree.root_});
     while (!stack.IsEmpty()) {
         auto [id, slot] = stack.pop_back();
         const auto &r = records[id];
-        slot = make_unq<Node<K, T>>(r.entry.key, r.entry.value);
+        slot = make_unq<Node>(r.entry.key, r.entry.value);
         ++tree.countNodes;
         if (r.right != -1)
             stack.push_back({r.right, slot->right});

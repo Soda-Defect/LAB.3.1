@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <functional>
 #include "containers/DynamicArray.h"
-#include "Node.h"
 #include "common/KeyValue.h"
 #include "TraversalOrder.h"
 
@@ -127,7 +126,8 @@ template <class K, class T> struct ThreadedTree {
         }
     }
 
-    static ThreadedTree FromNodes(const DynamicArray<const Node<K, T> *> &sourceNodes,
+    template <class NodeType>
+    static ThreadedTree FromNodes(const DynamicArray<const NodeType *> &sourceNodes,
                                   TraversalOrder order) {
         const int count = sourceNodes.GetSize();
         ThreadedTree result;
@@ -139,18 +139,18 @@ template <class K, class T> struct ThreadedTree {
         result.last = count - 1;
 
         struct Address {
-            const Node<K, T> *ptr = nullptr;
+            const NodeType *ptr = nullptr;
             int index = -1;
         };
         DynamicArray<Address> sorted(count);
         for (int i = 0; i < count; ++i)
             sorted[i] = {sourceNodes.At(i), i};
-        const std::less<const Node<K, T> *> before;
+        const std::less<const NodeType *> before;
         std::sort(&sorted[0], &sorted[0] + count,
                   [&](const Address &a, const Address &b) { return before(a.ptr, b.ptr); });
-        auto indexOf = [&](const Node<K, T> *ptr) {
+        auto indexOf = [&](const NodeType *ptr) {
             const auto *found = std::lower_bound(&sorted[0], &sorted[0] + count, ptr,
-                [&](const Address &a, const Node<K, T> *b) { return before(a.ptr, b); });
+                [&](const Address &a, const NodeType *b) { return before(a.ptr, b); });
             return found->index;
         };
 

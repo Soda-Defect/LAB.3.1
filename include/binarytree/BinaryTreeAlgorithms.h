@@ -1,17 +1,17 @@
 #ifndef BINARYTREEALGORITHMS_H
 #define BINARYTREEALGORITHMS_H
 
-template <class K, class T>
-int Destroy(UnqPtr<Node<K, T>> root) noexcept {
+template <class NodeType>
+int Destroy(UnqPtr<NodeType> root) noexcept {
     int removed = 0;
     while (root) {
         if (root->left) {
-            UnqPtr<Node<K, T>> left = std::move(root->left);
+            UnqPtr<NodeType> left = std::move(root->left);
             root->left = std::move(left->right);
             left->right = std::move(root);
             root = std::move(left);
         } else {
-            UnqPtr<Node<K, T>> old = std::move(root);
+            UnqPtr<NodeType> old = std::move(root);
             root = std::move(old->right);
             ++removed;
         }
@@ -19,11 +19,11 @@ int Destroy(UnqPtr<Node<K, T>> root) noexcept {
     return removed;
 }
 
-template <class K, class T>
-bool SameNodes(const Node<K, T> *a, const Node<K, T> *b) {
+template <class NodeType>
+bool SameNodes(const NodeType *a, const NodeType *b) {
     struct Pair {
-        const Node<K, T> *a = nullptr;
-        const Node<K, T> *b = nullptr;
+        const NodeType *a = nullptr;
+        const NodeType *b = nullptr;
     };
     LinkedList<Pair> stack;
     stack.push_back({a, b});
@@ -42,8 +42,8 @@ bool SameNodes(const Node<K, T> *a, const Node<K, T> *b) {
     return true;
 }
 
-template <class K, class T>
-UnqPtr<Node<K, T>> BuildBalancedNodes(
+template <class K, class T, class NodeType>
+UnqPtr<NodeType> BuildBalancedNodes(
     const DynamicArray<KeyValue<K, T>> &values,
     int begin, int end) {
 
@@ -52,7 +52,7 @@ UnqPtr<Node<K, T>> BuildBalancedNodes(
 
     const int mid = begin + (end - begin) / 2;
 
-    auto node = make_unq<Node<K, T>>(
+    auto node = make_unq<NodeType>(
         values.At(mid).key,
         values.At(mid).value
     );

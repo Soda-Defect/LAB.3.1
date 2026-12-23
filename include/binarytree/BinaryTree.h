@@ -6,15 +6,13 @@
 #include <limits>
 #include <memory>
 #include <string>
-#include <type_traits>
 #include <utility>
 #include "containers/DynamicArray.h"
 #include "containers/LinkedList.h"
 #include "common/ValueLess.h"
 #include "containers/ICollection.h"
 #include "TraversalOrder.h"
-
-#include "Node.h"
+#include "smart_pointer/UnqPtr.h"
 #include "TreeEnumerator.h"
 #include "TreeFormat.h"
 #include "ThreadedTree.h"
@@ -28,8 +26,13 @@ class BinaryTree : public ICollection<K, T> {
 
   private:
     template <class, class, class> friend class BinaryTree; 
-    UnqPtr<Node<K, T>> root_;
-    //Название тоже поменять 
+    struct Node {
+        K key;
+        T value;
+        UnqPtr<Node> left, right;
+        explicit Node(const K &k = K{}, const T &v = T{}) : key(k), value(v) {}
+    };
+    UnqPtr<Node> root_;
     int countNodes = 0;
     Compare less_{};
 
@@ -43,7 +46,7 @@ class BinaryTree : public ICollection<K, T> {
         }
     }
     void ValidateReadTree() const;
-    UnqPtr<Node<K, T>> DetachSubtree(const std::string &path) {
+    UnqPtr<Node> DetachSubtree(const std::string &path) {
         auto slot = std::ref(root_);
         for (char step : path) {
             if (!slot.get())
@@ -58,18 +61,18 @@ class BinaryTree : public ICollection<K, T> {
 
     //Лучше хранить пару. Название плохое у структуры
     template <class U, class F>
-    BinaryTree<K, U, Compare> CopySubtree(const Node<K, T> *source, F &&function) const {
+    BinaryTree<K, U, Compare> CopySubtree(const Node *source, F &&function) const {
         BinaryTree<K, U, Compare> result(less_);
         struct Work {
-            const Node<K, T> &src;
-            UnqPtr<Node<K, U>> &dst;
+            const Node &src;
+            UnqPtr<Node> &dst;
         };
         LinkedList<Work> stack;
         if (source)
             stack.push_back({*source, result.root_});
         while (!stack.IsEmpty()) {
             auto w = stack.pop_back();
-            w.dst = make_unq<Node<K, U>>(w.src.key, function(w.src.value));
+            w.dst = make_unq<Node>(w.src.key, function(w.src.value));
             ++result.countNodes;
             if (w.src.right)
                 stack.push_back({*w.src.right, w.dst->right});
@@ -88,7 +91,7 @@ class BinaryTree : public ICollection<K, T> {
                     [&](const Entry &a, const Entry &b) { return less(a.key, b.key); });
         if (checkUnique)
             tree.CheckUniqueEntries(sorted);
-        tree.root_ = BuildBalancedNodes(sorted, 0, sorted.GetSize());
+        tree.root_ = BuildBalancedNodes<Node>(sorted, 0, sorted.GetSize());
         tree.countNodes = sorted.GetSize();
         return tree;
     }
@@ -121,17 +124,17 @@ class BinaryTree : public ICollection<K, T> {
     bool Empty() const noexcept {
         return countNodes == 0;
     }
-    const Node<K, T> *Root() const noexcept {
+    const Node *Root() const noexcept {
         return root_.Get();
     }
     void Clear() noexcept override {
-        Destroy(std::move(root_));
+        Destroy<Node>(std::move(root_));
         countNodes = 0;
     }
 
-    const Node<K, T> &NodeAt(const std::string &path) const {
+    const Node &NodeAt(const std::string &path) const {
         const auto canonical = ResolvePath("", path);
-        const Node<K, T> *n = root_.Get();
+        const Node *n = root_.Get();
         for (char c : canonical) {
             if (!n)
                 throw PathException("Узел не существует");
@@ -165,16 +168,16 @@ class BinaryTree : public ICollection<K, T> {
             else
                 throw OperationException("Ключ уже существует");
         }
-        *slot = make_unq<Node<K, T>>(key, value);
+        *slot = make_unq<Node>(key, value);
         ++countNodes;
     }
-    DynamicArray<const Node<K, T> *> Nodes(TraversalOrder order = TraversalOrder::KLR) const {
-        DynamicArray<const Node<K, T> *> result(countNodes);
+    DynamicArray<const Node *> Nodes(TraversalOrder order = TraversalOrder::KLR) const {
+        DynamicArray<const Node *> result(countNodes);
         if (!root_)
             return result;
         const std::string tokens = OrderTokens(order);
         int out = 0;
-        LinkedList<std::pair<const Node<K, T> *, bool>> stack;
+        LinkedList<std::pair<const Node *, bool>> stack;
         stack.push_back({root_.Get(), false});
         while (!stack.IsEmpty()) {
             const auto [node, visit] = stack.pop_back();
@@ -220,7 +223,7 @@ class BinaryTree : public ICollection<K, T> {
         DynamicArray<Entry> result(countNodes);
         if (!root_)
             return result;
-        DynamicArray<const Node<K, T> *> queue(countNodes);
+        DynamicArray<const Node *> queue(countNodes);
         queue[0] = root_.Get();
         int end = 1;
         for (int i = 0; i < end; ++i) {
@@ -237,7 +240,7 @@ class BinaryTree : public ICollection<K, T> {
         return BuildFromEntries(values, less, true);
     }
 
-    const Node<K, T> *FindNode(const K &key) const {
+    const Node *FindNode(const K &key) const {
         const auto *n = root_.Get();
         while (n) {
             if (EqualKey(n->key, key))
@@ -256,7 +259,7 @@ class BinaryTree : public ICollection<K, T> {
         return node->value;
     }
     void SetValue(const K &key, const T &value) override {
-        auto *node = const_cast<Node<K, T> *>(FindNode(key));
+        auto *node = const_cast<Node *>(FindNode(key));
         if (!node)
             throw PathException("Ключ не найден");
         node->value = value;
@@ -284,12 +287,12 @@ class BinaryTree : public ICollection<K, T> {
             slot = less_(key, (*slot)->key) ? &(*slot)->left : &(*slot)->right;
         if (!*slot)
             return false;
-        UnqPtr<Node<K, T>> old = std::move(*slot);
+        UnqPtr<Node> old = std::move(*slot);
         if (old->left && old->right) {
             auto *successor = &old->right;
             while ((*successor)->left)
                 successor = &(*successor)->left;
-            UnqPtr<Node<K, T>> replacement = std::move(*successor);
+            UnqPtr<Node> replacement = std::move(*successor);
             *successor = std::move(replacement->right);
             replacement->left = std::move(old->left);
             replacement->right = std::move(old->right);
@@ -300,7 +303,7 @@ class BinaryTree : public ICollection<K, T> {
         return true;
     }
     int RemoveSubtree(const std::string &path) {
-        const int removed = Destroy(DetachSubtree(ResolvePath("", path)));
+        const int removed = Destroy<Node>(DetachSubtree(ResolvePath("", path)));
         countNodes -= removed;
         return removed;
     }
@@ -315,12 +318,12 @@ class BinaryTree : public ICollection<K, T> {
             return true;
         const auto nodes = Nodes();
         for (int i = 0; i < nodes.GetSize(); ++i)
-            if (SameNodes(nodes.At(i), subtree.root_.Get()))
+            if (SameNodes<Node>(nodes.At(i), subtree.root_.Get()))
                 return true;
         return false;
     }
     bool operator==(const BinaryTree &other) const {
-        return countNodes == other.countNodes && SameNodes(root_.Get(), other.root_.Get());
+        return countNodes == other.countNodes && SameNodes<Node>(root_.Get(), other.root_.Get());
     }
     bool operator!=(const BinaryTree &other) const {
         return !(*this == other);
@@ -336,7 +339,7 @@ class BinaryTree : public ICollection<K, T> {
         if (!root_)
             return 0;
         struct Work {
-            const Node<K, T> *n = nullptr;
+            const Node *n = nullptr;
             int depth = 0;
         };
         LinkedList<Work> stack;
@@ -361,8 +364,8 @@ class BinaryTree : public ICollection<K, T> {
     }
     void Balance() {
         auto values = Entries(TraversalOrder::LKR);
-        auto root = BuildBalancedNodes(values, 0, values.GetSize());
-        Destroy(std::move(root_));
+        auto root = BuildBalancedNodes<Node>(values, 0, values.GetSize());
+        Destroy<Node>(std::move(root_));
         root_ = std::move(root);
     }
     template <class R>
