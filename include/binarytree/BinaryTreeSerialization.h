@@ -87,7 +87,7 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(
         throw ParseException("Лишние символы после дерева");
 
     tree.root_ = make_unq<Node<K, T>>();
-    ++tree.count_;
+    ++tree.countNodes;
     LinkedList<std::pair<Node<K, T> &, int>> stack;
     stack.push_back({*tree.root_, 0});
     std::size_t pos = 0;
@@ -109,7 +109,7 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(
                 } else {
                     auto &child = f.token[group] == 'L' ? node.left : node.right;
                     child = make_unq<Node<K, T>>();
-                    ++tree.count_;
+                    ++tree.countNodes;
                     stack.push_back({node, group + 1});
                     stack.push_back({*child, 0});
                     break;
@@ -132,7 +132,7 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(
 
 template <class K, class T, class Compare>
 std::string BinaryTree<K, T, Compare>::ToParentList() const {
-    std::string out = "BT_PAIRS 2 " + std::to_string(count_) + "\n";
+    std::string out = "BT_PAIRS 2 " + std::to_string(countNodes) + "\n";
     if (!root_)
         return out;
     struct Item {
@@ -140,7 +140,7 @@ std::string BinaryTree<K, T, Compare>::ToParentList() const {
         int parent = -1;
         char side = 'K';
     };
-    DynamicArray<Item> queue(count_);
+    DynamicArray<Item> queue(countNodes);
     queue[0] = {root_.Get(), -1, 'K'};
     int end = 1;
     for (int i = 0; i < end; ++i) {
@@ -216,13 +216,13 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromParentList(
         auto [id, slot] = stack.pop_back();
         const auto &r = records[id];
         slot = make_unq<Node<K, T>>(r.entry.key, r.entry.value);
-        ++tree.count_;
+        ++tree.countNodes;
         if (r.right != -1)
             stack.push_back({r.right, slot->right});
         if (r.left != -1)
             stack.push_back({r.left, slot->left});
     }
-    if (tree.count_ != count)
+    if (tree.countNodes != count)
         throw ParseException("Список родителей несвязен или содержит цикл");
     tree.ValidateReadTree();
     return tree;

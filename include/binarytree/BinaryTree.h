@@ -30,7 +30,7 @@ class BinaryTree : public ICollection<K, T> {
     template <class, class, class> friend class BinaryTree; 
     UnqPtr<Node<K, T>> root_;
     //Название тоже поменять 
-    int count_ = 0;
+    int countNodes = 0;
     Compare less_{};
 
     bool EqualKey(const K &a, const K &b) const {
@@ -70,7 +70,7 @@ class BinaryTree : public ICollection<K, T> {
         while (!stack.IsEmpty()) {
             auto w = stack.pop_back();
             w.dst = make_unq<Node<K, U>>(w.src.key, function(w.src.value));
-            ++result.count_;
+            ++result.countNodes;
             if (w.src.right)
                 stack.push_back({*w.src.right, w.dst->right});
             if (w.src.left)
@@ -89,7 +89,7 @@ class BinaryTree : public ICollection<K, T> {
         if (checkUnique)
             tree.CheckUniqueEntries(sorted);
         tree.root_ = BuildBalancedNodes(sorted, 0, sorted.GetSize());
-        tree.count_ = sorted.GetSize();
+        tree.countNodes = sorted.GetSize();
         return tree;
     }
 
@@ -100,8 +100,8 @@ class BinaryTree : public ICollection<K, T> {
         : BinaryTree(other.CopySubtree<T>(other.root_.Get(),
                     [](const T &value) -> const T & { return value; })) {}
     BinaryTree(BinaryTree &&other) noexcept
-        : root_(std::move(other.root_)), count_(other.count_), less_(std::move(other.less_)) {
-        other.count_ = 0;
+        : root_(std::move(other.root_)), countNodes(other.countNodes), less_(std::move(other.less_)) {
+        other.countNodes = 0;
     }
     BinaryTree &operator=(BinaryTree other) {
         Swap(other);
@@ -112,21 +112,21 @@ class BinaryTree : public ICollection<K, T> {
     }
     void Swap(BinaryTree &other) noexcept {
         root_.Swap(other.root_);
-        std::swap(count_, other.count_);
+        std::swap(countNodes, other.countNodes);
         std::swap(less_, other.less_);
     }
     int Count() const noexcept override {
-        return count_;
+        return countNodes;
     }
     bool Empty() const noexcept {
-        return count_ == 0;
+        return countNodes == 0;
     }
     const Node<K, T> *Root() const noexcept {
         return root_.Get();
     }
     void Clear() noexcept override {
         Destroy(std::move(root_));
-        count_ = 0;
+        countNodes = 0;
     }
 
     const Node<K, T> &NodeAt(const std::string &path) const {
@@ -166,10 +166,10 @@ class BinaryTree : public ICollection<K, T> {
                 throw OperationException("Ключ уже существует");
         }
         *slot = make_unq<Node<K, T>>(key, value);
-        ++count_;
+        ++countNodes;
     }
     DynamicArray<const Node<K, T> *> Nodes(TraversalOrder order = TraversalOrder::KLR) const {
-        DynamicArray<const Node<K, T> *> result(count_);
+        DynamicArray<const Node<K, T> *> result(countNodes);
         if (!root_)
             return result;
         const std::string tokens = OrderTokens(order);
@@ -197,30 +197,30 @@ class BinaryTree : public ICollection<K, T> {
     //Nodes достаточно
     DynamicArray<T> Values(TraversalOrder order = TraversalOrder::KLR) const {
         const auto nodes = Nodes(order);
-        DynamicArray<T> result(count_);
-        for (int i = 0; i < count_; ++i)
+        DynamicArray<T> result(countNodes);
+        for (int i = 0; i < countNodes; ++i)
             result[i] = nodes.At(i)->value;
         return result;
     }
     DynamicArray<Entry> Entries(TraversalOrder order = TraversalOrder::KLR) const {
         const auto nodes = Nodes(order);
-        DynamicArray<Entry> result(count_);
-        for (int i = 0; i < count_; ++i)
+        DynamicArray<Entry> result(countNodes);
+        for (int i = 0; i < countNodes; ++i)
             result[i] = {nodes.At(i)->key, nodes.At(i)->value};
         return result;
     }
     DynamicArray<K> Keys(TraversalOrder order = TraversalOrder::KLR) const {
         const auto nodes = Nodes(order);
-        DynamicArray<K> result(count_);
-        for (int i = 0; i < count_; ++i)
+        DynamicArray<K> result(countNodes);
+        for (int i = 0; i < countNodes; ++i)
             result[i] = nodes.At(i)->key;
         return result;
     }
     DynamicArray<Entry> LevelEntries() const {
-        DynamicArray<Entry> result(count_);
+        DynamicArray<Entry> result(countNodes);
         if (!root_)
             return result;
-        DynamicArray<const Node<K, T> *> queue(count_);
+        DynamicArray<const Node<K, T> *> queue(countNodes);
         queue[0] = root_.Get();
         int end = 1;
         for (int i = 0; i < end; ++i) {
@@ -296,12 +296,12 @@ class BinaryTree : public ICollection<K, T> {
             *slot = std::move(replacement);
         } else
             *slot = old->left ? std::move(old->left) : std::move(old->right);
-        --count_;
+        --countNodes;
         return true;
     }
     int RemoveSubtree(const std::string &path) {
         const int removed = Destroy(DetachSubtree(ResolvePath("", path)));
-        count_ -= removed;
+        countNodes -= removed;
         return removed;
     }
     BinaryTree SubtreeAt(const std::string &path) const {
@@ -320,7 +320,7 @@ class BinaryTree : public ICollection<K, T> {
         return false;
     }
     bool operator==(const BinaryTree &other) const {
-        return count_ == other.count_ && SameNodes(root_.Get(), other.root_.Get());
+        return countNodes == other.countNodes && SameNodes(root_.Get(), other.root_.Get());
     }
     bool operator!=(const BinaryTree &other) const {
         return !(*this == other);
@@ -373,7 +373,7 @@ class BinaryTree : public ICollection<K, T> {
     BinaryTree Where(Predicate predicate) const {
         const auto values = Entries();
         DynamicArray<Entry> filtered;
-        filtered.Reserve(count_);
+        filtered.Reserve(countNodes);
         for (int i = 0; i < values.GetSize(); ++i)
             if (predicate(values.At(i).key, values.At(i).value))
                 filtered.push_back(values.At(i));
@@ -387,14 +387,14 @@ class BinaryTree : public ICollection<K, T> {
         return initial;
     }
     BinaryTree Merge(const BinaryTree &other) const {
-        if (other.count_ > std::numeric_limits<int>::max() - count_)
+        if (other.countNodes > std::numeric_limits<int>::max() - countNodes)
             throw SizeException("Результат слияния слишком большой");
         const auto a = Entries(), b = other.Entries();
-        DynamicArray<Entry> values(count_ + other.count_);
-        for (int i = 0; i < count_; ++i)
+        DynamicArray<Entry> values(countNodes + other.countNodes);
+        for (int i = 0; i < countNodes; ++i)
             values[i] = a.At(i);
-        for (int i = 0; i < other.count_; ++i)
-            values[count_ + i] = b.At(i);
+        for (int i = 0; i < other.countNodes; ++i)
+            values[countNodes + i] = b.At(i);
         return FromLevelOrder(values, less_);
     }
     UnqPtr<IEnumerator<Entry>> GetEnumerator() const override {
