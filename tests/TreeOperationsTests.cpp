@@ -12,7 +12,7 @@ TEST(TreeOperationsTests, EmptyTree) {
     ASSERT_TRUE(!t.Contains(3) && !t.Erase(3));
     ASSERT_EQ(t.ToString(), "#");
     ASSERT_EQ(t.Reduce(9, [](int a, int b) { return a + b; }), 9);
-    ASSERT_TRUE(t.Map([](int v) { return v; }).Empty());
+    ASSERT_TRUE(t.Map<int>([](int v) { return v; }).Empty());
     ASSERT_TRUE(t.ContainsSubtree(t));
     ASSERT_THROW(t.AtPath(""), PathException);
 }
@@ -98,7 +98,7 @@ TEST(TreeOperationsTests, ExtractsIndependentSubtree) {
 TEST(TreeOperationsTests, MapsToNewType) {
     RecordProperty("description", "Преобразование сохраняет форму и допускает смену типа");
     auto t = Example();
-    auto b = t.Map([](int x) { return std::to_string(x) + "!"; });
+    auto b = t.Map<std::string>([](int x) { return std::to_string(x) + "!"; });
     ASSERT_TRUE(b.Count() == 7 && b.AtPath("LR") == "6!");
     ASSERT_EQ(t.AtPath("LR"), 6);
 }

@@ -75,7 +75,7 @@ TEST(StressTests, HandlesHundredThousandNodes) {
     ASSERT_TRUE(t.Count() == 100000 && t.Height() == 17);
     ASSERT_TRUE(t.ValidateSearch());
     ASSERT_EQ(t.Reduce(0LL, [](long long a, int b) { return a + b; }), 4999950000LL);
-    ASSERT_EQ(t.Map([](int x) { return x + 1; }).Count(), 100000);
+    ASSERT_EQ(t.Map<int>([](int x) { return x + 1; }).Count(), 100000);
 }
 
 }

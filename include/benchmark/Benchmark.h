@@ -53,7 +53,7 @@ RunBenchmark(const DynamicArray<int> &sizes,
         if (cancel && cancel->load())
             break;
         row.map = time([&] {
-            auto mapped = tree.Map([](int x) { return x + 1; });
+            auto mapped = tree.Map<int>([](int x) { return x + 1; });
             if (mapped.Count() != n)
                 throw OperationException("Получен неверный результат преобразования");
         });

@@ -35,7 +35,7 @@ template <class T> void TypeRoundtrip(const T &a, const T &b) {
     auto copy = BinaryTree<int, T>::FromString(tree.ToString());
     ASSERT_EQ(copy, tree);
     ASSERT_EQ((BinaryTree<int, T>::FromParentList(tree.ToParentList())), tree);
-    auto mapped = tree.Map([](const T &v) { return v; });
+    auto mapped = tree.template Map<T>([](const T &v) { return v; });
     ASSERT_EQ(mapped, tree);
     ASSERT_EQ(tree.Where([](int, const T &) { return true; }).Count(), 2);
     ASSERT_EQ(tree.Reduce(0, [](int n, const T &) { return n + 1; }), 2);
@@ -160,7 +160,7 @@ TEST(StorageTests, ReleasesStoredObjects) {
         for (int i = 0; i < 100; ++i)
             tree.Insert(i, TrackedValue(i));
         auto copy = tree;
-        auto mapped = tree.Map([](const TrackedValue &v) { return TrackedValue(v.value + 1); });
+        auto mapped = tree.Map<TrackedValue>([](const TrackedValue &v) { return TrackedValue(v.value + 1); });
         tree.Clear();
         ASSERT_EQ(copy.RemoveSubtree("R"), 99);
         EXPECT_EQ(copy.Count(), 1);
@@ -168,7 +168,7 @@ TEST(StorageTests, ReleasesStoredObjects) {
         EXPECT_EQ(TrackedValue::alive, copy.Count() + mapped.Count());
         ASSERT_EQ(mapped.Count(), 100);
         ASSERT_THROW({
-            mapped.Map([](const TrackedValue &v) {
+            mapped.Map<TrackedValue>([](const TrackedValue &v) {
                 if (v.value > 10)
                     throw OperationException("Проверка исключения");
                 return v;

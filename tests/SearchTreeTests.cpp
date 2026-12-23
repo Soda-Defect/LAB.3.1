@@ -67,7 +67,7 @@ TEST(SearchTreeTests, BalancesEqualValues) {
 TEST(SearchTreeTests, PreservesSearchOrderAcrossOperations) {
     RecordProperty("description", "Преобразование, фильтр и слияние сохраняют порядок ключей");
     auto t = Example();
-    auto m = t.Map([](int x) { return -x; });
+    auto m = t.Map<int>([](int x) { return -x; });
     ASSERT_TRUE(m.ValidateSearch());
     ExpectSame(m.Keys(), t.Keys());
     auto w = t.Where([](int key, int) { return key > 5; });
@@ -182,7 +182,7 @@ TEST(SearchTreeTests, MapsValuesOnly) {
     tree.Insert("Б", 9);
     tree.Insert("А", 200);
     tree.Insert("В", -1);
-    auto mapped = tree.Map([](int value) { return std::to_string(-value); });
+    auto mapped = tree.Map<std::string>([](int value) { return std::to_string(-value); });
     ExpectSame(mapped.Keys(), tree.Keys());
     ASSERT_TRUE(mapped.ValidateSearch());
     ASSERT_TRUE(mapped.Get("А") == "-200" && tree.Get("А") == 200);
@@ -201,7 +201,7 @@ TEST(SearchTreeTests, UsesCustomComparator) {
     tree.Insert(3, {1, "Третий", "2005", "Б1"});
     tree.Insert(2, {10, "Второй", "2005", "Б1"});
     ASSERT_TRUE(tree.NodeAt("L").key == 3 && tree.ValidateSearch());
-    auto mapped = tree.Map([](const Student &s) { return s.name; });
+    auto mapped = tree.Map<std::string>([](const Student &s) { return s.name; });
     ASSERT_TRUE(mapped.ValidateSearch() && mapped.Get(3) == "Третий");
     auto filtered = tree.Where([](int key, const Student &) { return key >= 2; });
     ASSERT_TRUE(filtered.ValidateSearch() && filtered.Count() == 2);

@@ -23,11 +23,13 @@
 template <class K, class T, class Compare = ValueLess<K>>
 class BinaryTree : public ICollection<K, T> {
   public:
+    //Убрать Entry, KeyValue 
     using Entry = KeyValue<K, T>;
 
   private:
     template <class, class, class> friend class BinaryTree; 
     UnqPtr<Node<K, T>> root_;
+    //Название тоже поменять 
     int count_ = 0;
     Compare less_{};
 
@@ -54,6 +56,7 @@ class BinaryTree : public ICollection<K, T> {
         return std::move(slot.get());
     }
 
+    //Лучше хранить пару. Название плохое у структуры
     template <class U, class F>
     BinaryTree<K, U, Compare> CopySubtree(const Node<K, T> *source, F &&function) const {
         BinaryTree<K, U, Compare> result(less_);
@@ -138,6 +141,7 @@ class BinaryTree : public ICollection<K, T> {
             throw PathException("Узел не существует");
         return *n;
     }
+    //Название говорит, что делает
     const T &AtPath(const std::string &path) const {
         return NodeAt(path).value;
     }
@@ -190,6 +194,7 @@ class BinaryTree : public ICollection<K, T> {
         }
         return result;
     }
+    //Nodes достаточно
     DynamicArray<T> Values(TraversalOrder order = TraversalOrder::KLR) const {
         const auto nodes = Nodes(order);
         DynamicArray<T> result(count_);
@@ -360,11 +365,9 @@ class BinaryTree : public ICollection<K, T> {
         Destroy(std::move(root_));
         root_ = std::move(root);
     }
-    template <class F>
-    auto Map(F function) const 
-        -> BinaryTree<K, std::decay_t<decltype(function(std::declval<const T &>()))>, Compare> {
-        using U = std::decay_t<decltype(function(std::declval<const T &>()))>;
-        return CopySubtree<U>(root_.Get(), function);
+    template <class R>
+    BinaryTree<K, R, Compare> Map(const std::function<R(const T&)>& function) const  {
+        return CopySubtree<R>(root_.Get(), function);
     }
     template <class Predicate>
     BinaryTree Where(Predicate predicate) const {
