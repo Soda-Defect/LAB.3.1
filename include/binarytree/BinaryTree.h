@@ -15,7 +15,7 @@
 #include "TreeEnumerator.h"
 #include "TreeFormat.h"
 #include "ThreadedTree.h"
-#include "BinaryTreeAlgorithms.h"
+#include "StringAlgorithms.h"
 
 template <class K, class T, class Compare = KeyLess<K>>
 class BinaryTree : public ICollection<K, T> {
@@ -31,8 +31,7 @@ class BinaryTree : public ICollection<K, T> {
     int countNodes = 0;
     Compare less_{};
 
-    static int DestroySubtree(UnqPtr<Node> root) noexcept{
-        int removed = 0;
+    static void DestroySubtree(UnqPtr<Node> root) noexcept{
         while (root) {
             if (root->left) {
                 UnqPtr<Node> left = std::move(root->left);
@@ -42,10 +41,8 @@ class BinaryTree : public ICollection<K, T> {
             } else {
                 UnqPtr<Node> old = std::move(root);
                 root = std::move(old->right);
-                ++removed;
             }
         }
-        return removed;
     }
     static bool AreSubtreesEqual(const Node *a, const Node *b) {
         LinkedList<std::pair<const Node *, const Node *>> stack;
@@ -171,10 +168,10 @@ class BinaryTree : public ICollection<K, T> {
         ++countNodes;
     }
     DynamicArray<const Node *> GetNodes(TraversalOrder order = TraversalOrder::KLR) const {
+        const std::string tokens = TraversalOrderToString(order);
         DynamicArray<const Node *> result(countNodes);
         if (!root_)
             return result;
-        const std::string tokens = TraversalOrderToString(order);
         int out = 0;
         LinkedList<std::pair<const Node *, bool>> stack;
         stack.push_back({root_.Get(), false});
@@ -307,6 +304,8 @@ class BinaryTree : public ICollection<K, T> {
         return true;
     }
     void Balance() {
+        if (countNodes <= 1)
+            return;
         const auto nodes = GetNodes(TraversalOrder::LKR);
         auto root = BuildBalancedSubtree(nodes, 0, nodes.GetSize());
         DestroySubtree(std::move(root_));
@@ -323,7 +322,7 @@ class BinaryTree : public ICollection<K, T> {
         for (int i = 0; i < nodes.GetSize(); ++i){
             const auto *node = nodes.At(i);
             if (predicate(node->key, node->value))
-                filtered.push_back(nodes.At(i));
+                filtered.push_back(node);
         }
         BinaryTree result(less_);
         result.root_ = BuildBalancedSubtree(filtered, 0, filtered.GetSize());

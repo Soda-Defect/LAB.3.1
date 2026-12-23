@@ -80,25 +80,8 @@ void DecodeNodeData(const std::string &text, K &nodeKey, V &nodeValue) {
     if (text.compare(0, 4, "KV1 ") != 0)
         throw ParseException("Ожидалась пара «ключ–значение» версии KV1");
     std::size_t pos = 4;
-    auto field = [&]() {
-        if (pos >= text.size() || text[pos] < '0' || text[pos] > '9')
-            throw ParseException("Ожидалась длина поля пары");
-        std::size_t length = 0;
-        while (pos < text.size() && text[pos] >= '0' && text[pos] <= '9') {
-            const unsigned digit = static_cast<unsigned>(text[pos++] - '0');
-            if (length > text.size() / 10 ||
-                (length == text.size() / 10 && digit > text.size() % 10))
-                throw ParseException("Слишком большая длина поля пары");
-            length = length * 10 + digit;
-        }
-        if (pos >= text.size() || text[pos++] != ':' || length > text.size() - pos)
-            throw ParseException("Поле пары записано не полностью");
-        auto result = text.substr(pos, length);
-        pos += length;
-        return result;
-    };
-    auto key = ValueCodec<K>::Decode(field());
-    auto value = ValueCodec<V>::Decode(field());
+    auto key = ValueCodec<K>::Decode(ReadLengthPrefixedField(text, pos));
+    auto value = ValueCodec<V>::Decode(ReadLengthPrefixedField(text, pos));
     if (pos != text.size())
         throw ParseException("Лишние символы после пары «ключ–значение»");
     nodeKey = key;

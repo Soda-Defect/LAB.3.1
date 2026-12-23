@@ -1,9 +1,9 @@
 #ifndef BINARYTREESERIALIZATION_H
 #define BINARYTREESERIALIZATION_H
 
-#include <cctype>
 #include <sstream>
 #include "common/ValueCodec.h"
+#include "StringAlgorithms.h"
 
 template <class K, class T, class Compare>
 void BinaryTree<K, T, Compare>::ValidateReadTree() const {
@@ -11,30 +11,6 @@ void BinaryTree<K, T, Compare>::ValidateReadTree() const {
         throw ParseException(
             "Нарушен порядок дерева поиска или ключи повторяются"
         );
-}
-
-inline void Expect(const std::string &s, std::size_t &pos, char ch) {
-    if (pos >= s.size() || s[pos] != ch)
-        throw ParseException("Неожиданный символ в байтовой позиции " + std::to_string(pos));
-    ++pos;
-}
-
-inline std::string ReadPayload(const std::string &s, std::size_t &pos) {
-    if (pos >= s.size() || !std::isdigit(static_cast<unsigned char>(s[pos])))
-        throw ParseException("Ожидалась длина значения");
-    std::size_t size = 0;
-    while (pos < s.size() && std::isdigit(static_cast<unsigned char>(s[pos]))) {
-        const unsigned digit = static_cast<unsigned>(s[pos++] - '0');
-        if (size > s.size() / 10 || (size == s.size() / 10 && digit > s.size() % 10))
-            throw ParseException("Длина значения слишком велика");
-        size = size * 10 + digit;
-    }
-    Expect(s, pos, ':');
-    if (size > s.size() - pos)
-        throw ParseException("Значение записано не полностью");
-    std::string result = s.substr(pos, size);
-    pos += size;
-    return result;
 }
 
 template <class K, class T, class Compare>
@@ -98,7 +74,7 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromString(
         for (; group < 3; ++group) {
             Expect(s, pos, f.open[group]);
             if (f.token[group] == 'K') {
-                DecodeNodeData(ReadPayload(s, pos), node.key, node.value);
+                DecodeNodeData(ReadLengthPrefixedField(s, pos), node.key, node.value);
             } else {
                 if (pos >= s.size())
                     throw ParseException("Дерево записано не полностью");
@@ -184,7 +160,7 @@ BinaryTree<K, T, Compare> BinaryTree<K, T, Compare>::FromParentList(
         if (position < 0)
             throw ParseException("Отсутствует значение узла");
         std::size_t pos = static_cast<std::size_t>(position);
-        records[id].payload = ReadPayload(s, pos);
+        records[id].payload = ReadLengthPrefixedField(s, pos);
         Expect(s, pos, '\n');
         input.seekg(static_cast<std::streamoff>(pos));
         records[id].seen = true;
