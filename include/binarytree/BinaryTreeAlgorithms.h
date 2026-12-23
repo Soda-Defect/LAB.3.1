@@ -42,7 +42,7 @@ bool SameNodes(const NodeType *a, const NodeType *b) {
     return true;
 }
 
-template <class K, class T, class NodeType>
+template <class NodeType, class K, class T>
 UnqPtr<NodeType> BuildBalancedNodes(
     const DynamicArray<KeyValue<K, T>> &values,
     int begin, int end) {
@@ -57,8 +57,8 @@ UnqPtr<NodeType> BuildBalancedNodes(
         values.At(mid).value
     );
 
-    node->left = BuildBalancedNodes(values, begin, mid);
-    node->right = BuildBalancedNodes(values, mid + 1, end);
+    node->left = BuildBalancedNodes<NodeType>(values, begin, mid);
+    node->right = BuildBalancedNodes<NodeType>(values, mid + 1, end);
 
     return node;
 }

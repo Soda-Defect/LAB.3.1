@@ -20,10 +20,6 @@
 
 template <class K, class T, class Compare = ValueLess<K>>
 class BinaryTree : public ICollection<K, T> {
-  public:
-    //Убрать Entry, KeyValue 
-    using Entry = KeyValue<K, T>;
-
   private:
     template <class, class, class> friend class BinaryTree; 
     struct Node {
@@ -63,16 +59,17 @@ class BinaryTree : public ICollection<K, T> {
     template <class U, class F>
     BinaryTree<K, U, Compare> CopySubtree(const Node *source, F &&function) const {
         BinaryTree<K, U, Compare> result(less_);
+        using ResultNode = typename BinaryTree<K, U, Compare>::Node;
         struct Work {
             const Node &src;
-            UnqPtr<Node> &dst;
+            UnqPtr<ResultNode> &dst;
         };
         LinkedList<Work> stack;
         if (source)
             stack.push_back({*source, result.root_});
         while (!stack.IsEmpty()) {
             auto w = stack.pop_back();
-            w.dst = make_unq<Node>(w.src.key, function(w.src.value));
+            w.dst = make_unq<ResultNode>(w.src.key, function(w.src.value));
             ++result.countNodes;
             if (w.src.right)
                 stack.push_back({*w.src.right, w.dst->right});

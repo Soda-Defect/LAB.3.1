@@ -1,7 +1,6 @@
 #ifndef ICOLLECTION_H
 #define ICOLLECTION_H
 
-#include "common/KeyValue.h"
 #include "containers/IEnumerable.h"
 
 template <class K, class V> class ICollection : public IEnumerable<KeyValue<K, V>> {

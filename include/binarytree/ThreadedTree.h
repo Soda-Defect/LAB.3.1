@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <functional>
 #include "containers/DynamicArray.h"
-#include "common/KeyValue.h"
 #include "TraversalOrder.h"
 
 template <class K, class T, class Compare> class BinaryTree;

@@ -8,7 +8,6 @@
 #include <sstream>
 #include <tuple>
 #include "common/Exceptions.h"
-#include "common/KeyValue.h"
 
 template <class T> struct ValueCodec {
     static std::string Encode(const T &value) {
