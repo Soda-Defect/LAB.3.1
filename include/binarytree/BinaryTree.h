@@ -78,16 +78,14 @@ class BinaryTree : public ICollection<K, T> {
         return !less_(a, b) && !less_(b, a);
     }
     void ValidateReadTree() const;
-    template <class U, class F>
-    BinaryTree<K, U, Compare> CopySubtreeWithTransformation(const Node *source, F &&function) const {
-        BinaryTree<K, U, Compare> result(less_);
-        using ResultNode = typename BinaryTree<K, U, Compare>::Node;
-        LinkedList<std::pair<const Node &, UnqPtr<ResultNode> &>> stack;
+    BinaryTree CopySubtree(const Node *source) const {
+        BinaryTree result(less_);
+        LinkedList<std::pair<const Node &, UnqPtr<Node> &>> stack;
         if (source)
             stack.push_back({*source, result.root_});
         while (!stack.IsEmpty()) {
             auto [src, dst] = stack.pop_back();
-            dst = make_unq<ResultNode>(src.key, function(src.value));
+            dst = make_unq<Node>(src.key, src.value);
             ++result.countNodes;
             if (src.right)
                 stack.push_back({*src.right, dst->right});
@@ -100,8 +98,7 @@ class BinaryTree : public ICollection<K, T> {
     explicit BinaryTree(Compare compare = Compare{})
         : less_(compare) {}
     BinaryTree(const BinaryTree &other)
-        : BinaryTree(other.CopySubtreeWithTransformation<T>(other.root_.Get(),
-                    [](const T &value) -> const T & { return value; })) {}
+        : BinaryTree(other.CopySubtree(other.root_.Get())) {}
     BinaryTree(BinaryTree &&other) noexcept
         : root_(std::move(other.root_)), countNodes(other.countNodes), less_(std::move(other.less_)) {
         other.countNodes = 0;
@@ -254,7 +251,7 @@ class BinaryTree : public ICollection<K, T> {
         const auto *node = FindNode(key);
         if (!node)
             throw PathException("Ключ не найден");
-        return CopySubtreeWithTransformation<T>(node, [](const T &value) -> const T & {return value;});
+        return CopySubtree(node);
     }
     bool ContainsSubtree(const BinaryTree &subtree) const {
         if (subtree.Empty())
@@ -306,9 +303,24 @@ class BinaryTree : public ICollection<K, T> {
         DestroySubtree(std::move(root_));
         root_ = std::move(root);
     }
-    template <class R, class F>
-    BinaryTree<K, R, Compare> Map(F function) const  {
-        return CopySubtreeWithTransformation<R>(root_.Get(), function);
+    template <class R>
+    BinaryTree<K, R, Compare> Map(const std::function<R(const T&)>& function) const  {
+        BinaryTree result(less_);
+        const Node *source = root_.Get();
+        if (!source)
+            return result;
+        LinkedList<std::pair<const Node& , UnqPtr<Node>&>> stack;
+        stack.push_back({*source, result.root_});
+        while (!stack.IsEmpty()) {
+            auto [src, dst] = stack.pop_back();
+            dst = make_unq<Node>(src.key, function(src.value));
+            ++result.countNodes;
+            if (src.right)
+                stack.push_back({*src.right, dst->right});
+            if (src.left)
+                stack.push_back({*src.left, dst->left});
+        }
+        return result;
     }
     template <class Predicate>
     BinaryTree Where(Predicate predicate) const {
