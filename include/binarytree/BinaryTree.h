@@ -305,20 +305,24 @@ class BinaryTree : public ICollection<K, T> {
     }
     template <class R>
     BinaryTree<K, R, Compare> Map(const std::function<R(const T&)>& function) const  {
-        BinaryTree result(less_);
-        const Node *source = root_.Get();
-        if (!source)
+        BinaryTree<K, R, Compare> result(less_);
+        using ResultNode = typename BinaryTree<K, R, Compare>::Node;
+        if (!root_)
             return result;
-        LinkedList<std::pair<const Node& , UnqPtr<Node>&>> stack;
-        stack.push_back({*source, result.root_});
+        result.root_ = make_unq<ResultNode>(root_->key, function(root_->value));
+        LinkedList<std::pair<const Node& , ResultNode&>> stack;
+        stack.push_back({*root_, *result.root_});
         while (!stack.IsEmpty()) {
             auto [src, dst] = stack.pop_back();
-            dst = make_unq<Node>(src.key, function(src.value));
             ++result.countNodes;
-            if (src.right)
-                stack.push_back({*src.right, dst->right});
-            if (src.left)
-                stack.push_back({*src.left, dst->left});
+            if (src.left){
+                dst.left = make_unq<ResultNode>(src.left->key, function(src.left->value));
+                stack.push_back({*src.left, *dst.left});
+            }
+            if (src.right){
+                dst.right = make_unq<ResultNode>(src.right->key, function(src.right->value));
+                stack.push_back({*src.right, *dst.right});
+            }
         }
         return result;
     }
