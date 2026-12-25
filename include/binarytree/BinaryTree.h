@@ -80,17 +80,22 @@ class BinaryTree : public ICollection<K, T> {
     void ValidateReadTree() const;
     BinaryTree CopySubtree(const Node *source) const {
         BinaryTree result(less_);
-        LinkedList<std::pair<const Node &, UnqPtr<Node> &>> stack;
-        if (source)
-            stack.push_back({*source, result.root_});
+        if (!source)
+            return result;
+        result.root_ = make_unq<Node>(source->key, source->value);
+        LinkedList<std::pair<const Node&, Node&>> stack;
+        stack.push_back({*source, *result.root_});
         while (!stack.IsEmpty()) {
             auto [src, dst] = stack.pop_back();
-            dst = make_unq<Node>(src.key, src.value);
             ++result.countNodes;
-            if (src.right)
-                stack.push_back({*src.right, dst->right});
-            if (src.left)
-                stack.push_back({*src.left, dst->left});
+            if (src.right) {
+                dst.right = make_unq<Node>(src.right->key, src.right->value);
+                stack.push_back({*src.right, *dst.right});
+            }
+            if (src.left) {
+                dst.left = make_unq<Node>(src.left->key, src.left->value);
+                stack.push_back({*src.left, *dst.left});
+            }
         }
         return result;
     }
