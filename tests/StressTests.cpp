@@ -69,21 +69,4 @@ TEST(StressTests, HandlesDeepChain) {
     ASSERT_TRUE(t.Empty() && clone.Count() == n);
 }
 
-TEST(StressTests, HandlesHundredThousandNodes) {
-    RecordProperty("description", "Сбалансированное дерево поиска из 100 000 узлов");
-    DynamicArray<int> keys(100000);
-    for (int i = 0; i < keys.GetSize(); ++i)
-        keys[i] = i;
-    std::mt19937 rng(12345);
-    std::shuffle(&keys[0], &keys[0] + keys.GetSize(), rng);
-    BinaryTree<int, int> t;
-    for (int i = 0; i < keys.GetSize(); ++i)
-        t.Insert(keys.At(i), keys.At(i));
-    t.Balance();
-    ASSERT_TRUE(t.Count() == 100000 && t.Height() == 17);
-    ASSERT_TRUE(t.IsValidSearchTree());
-    ASSERT_EQ(t.Reduce(0LL, [](long long a, int b) { return a + b; }), 4999950000LL);
-    ASSERT_EQ(t.Map<int>([](int x) { return x + 1; }).Count(), 100000);
-}
-
 }

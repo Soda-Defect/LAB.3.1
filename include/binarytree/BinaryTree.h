@@ -61,18 +61,6 @@ class BinaryTree : public ICollection<K, T> {
         }
         return true;
     }
-    static UnqPtr<Node> BuildBalancedSubtree(const DynamicArray<const Node *> &nodes, int begin, int end){
-        if (begin == end)
-            return {};
-        const int mid = begin + (end - begin) / 2;
-        auto node = make_unq<Node>(
-            nodes.At(mid)->key,
-            nodes.At(mid)->value
-        );
-        node->left = BuildBalancedSubtree(nodes, begin, mid);
-        node->right = BuildBalancedSubtree(nodes, mid + 1, end);
-        return node;
-    }
 
     bool EqualKey(const K &a, const K &b) const {
         return !less_(a, b) && !less_(b, a);
@@ -300,14 +288,6 @@ class BinaryTree : public ICollection<K, T> {
                 return false;
         return true;
     }
-    void Balance() {
-        if (countNodes <= 1)
-            return;
-        const auto nodes = GetNodes(TraversalOrder::LKR);
-        auto root = BuildBalancedSubtree(nodes, 0, nodes.GetSize());
-        DestroySubtree(std::move(root_));
-        root_ = std::move(root);
-    }
     template <class R>
     BinaryTree<K, R, Compare> Map(const std::function<R(const T&)>& function) const  {
         BinaryTree<K, R, Compare> result(less_);
@@ -341,7 +321,6 @@ class BinaryTree : public ICollection<K, T> {
                 filtered.push_back(node);
         }
         BinaryTree result(less_);
-        result.root_ = BuildBalancedSubtree(filtered, 0, filtered.GetSize());
         result.countNodes = filtered.GetSize();
         return result;
     }
@@ -372,7 +351,6 @@ class BinaryTree : public ICollection<K, T> {
         while (j < b.GetSize())
             nodes[k++] = b.At(j++);
         BinaryTree result(less_);
-        result.root_ = BuildBalancedSubtree(nodes, 0, nodes.GetSize());
         result.countNodes = nodes.GetSize();
         return result;
     }

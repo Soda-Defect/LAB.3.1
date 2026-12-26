@@ -39,7 +39,6 @@ template <class T> void TypeRoundtrip(const T &a, const T &b) {
     ASSERT_EQ(mapped, tree);
     ASSERT_EQ(tree.Where([](int, const T &) { return true; }).Count(), 2);
     ASSERT_EQ(tree.Reduce(0, [](int n, const T &) { return n + 1; }), 2);
-    tree.Balance();
     ASSERT_TRUE(tree.IsValidSearchTree());
     EXPECT_EQ(tree.Get(10), b);
     EXPECT_EQ(tree.Get(20), a);

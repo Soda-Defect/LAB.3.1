@@ -17,26 +17,6 @@ TEST(TreeOperationsTests, EmptyTree) {
     ASSERT_THROW(t.GetNodeByPath("").value, PathException);
 }
 
-TEST(TreeOperationsTests, BalancesTreeAfterUnsortedInsertions) {
-    RecordProperty("description", "Балансировка дерева поиска после неупорядоченных вставок");
-    BinaryTree<int, int> tree;
-    for (int key : {14, 6, 8, 2, 10, 4, 12})
-        tree.Insert(key, -key);
-    tree.Balance();
-    ASSERT_TRUE(tree.IsValidSearchTree());
-    EXPECT_EQ(tree.Count(), 7);
-    EXPECT_EQ(tree.Height(), 3);
-    EXPECT_EQ(tree.GetNodeByPath("LR").value, -6);
-    EXPECT_EQ(tree.GetNodeByPath("RR").value, -14);
-    const auto nodes = tree.GetNodes(TraversalOrder::KLR);
-    const int expected[] = {8, 4, 2, 6, 12, 10, 14};
-    ASSERT_EQ(nodes.GetSize(), 7);
-    for (int i = 0; i < nodes.GetSize(); ++i) {
-        EXPECT_EQ(nodes.At(i)->key, expected[i]);
-        EXPECT_EQ(nodes.At(i)->value, -expected[i]);
-    }
-}
-
 TEST(TreeOperationsTests, ResolvesPaths) {
     RecordProperty("description", "Абсолютные, относительные пути и кириллица");
     auto t = Example();

@@ -40,37 +40,6 @@ TEST(SearchTreeTests, ErasesNodesWithDifferentChildCounts) {
     ASSERT_TRUE(t.Empty());
 }
 
-TEST(SearchTreeTests, BalancesLongChain) {
-    RecordProperty("description", "Дерево поиска: уменьшение высоты при балансировке");
-    BinaryTree<int, int> t;
-    for (int i = 0; i < 1000; ++i)
-        t.Insert(i, i);
-    ASSERT_EQ(t.Height(), 1000);
-    const auto nodes = t.GetNodes(TraversalOrder::LKR);
-    DynamicArray<int> before(nodes.GetSize());
-    for (int i = 0; i < nodes.GetSize(); ++i)
-        before[i] = nodes.At(i)->value;
-    t.Balance();
-    ASSERT_TRUE(t.Height() <= 10 && t.IsValidSearchTree());
-    const auto nodes2 = t.GetNodes(TraversalOrder::LKR);
-    DynamicArray<int> after(nodes2.GetSize());
-    for (int i = 0; i < nodes2.GetSize(); ++i)
-        after[i] = nodes2.At(i)->value;
-    ExpectSame(before, after);
-}
-
-TEST(SearchTreeTests, BalancesEqualValues) {
-    RecordProperty("description", "Дерево поиска: балансировка одинаковых значений");
-    BinaryTree<int, int> t;
-    for (int i = 0; i < 100; ++i)
-        t.Insert(i, 3);
-    t.Balance();
-    ASSERT_TRUE(t.IsValidSearchTree() && t.Height() <= 7);
-    for (int i = 0; i < 100; ++i)
-        ASSERT_TRUE(t.Get(i) == 3 && t.Erase(i));
-    ASSERT_TRUE(t.Empty());
-}
-
 TEST(SearchTreeTests, PreservesSearchOrderAcrossOperations) {
     RecordProperty("description", "Преобразование, фильтр и слияние сохраняют порядок ключей");
     auto t = Example();
@@ -177,27 +146,6 @@ TEST(SearchTreeTests, PromotesOnlyChildOnRootErase) {
 TEST(SearchTreeTests, PreservesPairsAcrossOperations) {
     RecordProperty("description", "Балансировка, копирование и слияние сохраняют пары");
     BinaryTree<int, int> tree;
-    for (int i = 0; i < 80; ++i)
-        tree.Insert(i, 1000 - i);
-    const auto nodes1 = tree.GetNodes(TraversalOrder::LKR);
-    DynamicArray<int> keys1(nodes1.GetSize());
-    for (int i = 0; i < nodes1.GetSize(); ++i)
-        keys1[i] = nodes1.At(i)->key;
-    const auto nodes2 = tree.GetNodes(TraversalOrder::LKR);
-    DynamicArray<int> values(nodes2.GetSize());
-    for (int i = 0; i < nodes2.GetSize(); ++i)
-        values[i] = nodes2.At(i)->value;
-    tree.Balance();
-    const auto nodes3 = tree.GetNodes(TraversalOrder::LKR);
-    DynamicArray<int> aftervalues(nodes3.GetSize());
-    for (int i = 0; i < nodes3.GetSize(); ++i)
-        aftervalues[i] = nodes3.At(i)->value;
-    const auto nodes4 = tree.GetNodes(TraversalOrder::LKR);
-    DynamicArray<int> keys2(nodes4.GetSize());
-    for (int i = 0; i < nodes4.GetSize(); ++i)
-        keys2[i] = nodes4.At(i)->key;
-    ExpectSame(keys1, keys2);
-    ExpectSame(values, aftervalues);
     auto copy = tree;
     copy.SetValue(20, 1);
     ASSERT_TRUE(tree.Get(20) == 980 && copy.Get(20) == 1);
@@ -248,7 +196,6 @@ TEST(SearchTreeTests, UsesCustomComparator) {
     auto filtered = tree.Where([](int key, const Student &) { return key >= 2; });
     ASSERT_TRUE(filtered.IsValidSearchTree() && filtered.Count() == 2);
     EXPECT_EQ(filtered.GetNodes(TraversalOrder::LKR).At(0)->key, 3);
-    mapped.Balance();
     ASSERT_EQ(mapped.GetNodes(TraversalOrder::LKR).At(0)->key, 3);
     Tree ascending(Compare{false});
     ascending.Insert(2, {20, "Данные", "2000", "Б1"});
