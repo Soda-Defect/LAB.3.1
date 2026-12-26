@@ -146,6 +146,8 @@ TEST(SearchTreeTests, PromotesOnlyChildOnRootErase) {
 TEST(SearchTreeTests, PreservesPairsAcrossOperations) {
     RecordProperty("description", "Балансировка, копирование и слияние сохраняют пары");
     BinaryTree<int, int> tree;
+    for (int i = 0; i < 80; ++i)
+        tree.Insert(i, 1000 - i);
     auto copy = tree;
     copy.SetValue(20, 1);
     ASSERT_TRUE(tree.Get(20) == 980 && copy.Get(20) == 1);

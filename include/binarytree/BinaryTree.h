@@ -313,15 +313,13 @@ class BinaryTree : public ICollection<K, T> {
     }
     template <class Predicate>
     BinaryTree Where(Predicate predicate) const {
-        const auto nodes = GetNodes(TraversalOrder::LKR);
-        DynamicArray<const Node *> filtered;
-        for (int i = 0; i < nodes.GetSize(); ++i){
+        BinaryTree result(less_);
+        const auto nodes = GetNodes(TraversalOrder::KLR);
+        for (int i = 0; i < nodes.GetSize(); ++i) {
             const auto *node = nodes.At(i);
             if (predicate(node->key, node->value))
-                filtered.push_back(node);
+                result.Insert(node->key, node->value);
         }
-        BinaryTree result(less_);
-        result.countNodes = filtered.GetSize();
         return result;
     }
     template <class R, class F>
@@ -334,24 +332,12 @@ class BinaryTree : public ICollection<K, T> {
     BinaryTree Merge(const BinaryTree &other) const {
         if (other.countNodes > std::numeric_limits<int>::max() - countNodes)
             throw SizeException("Результат слияния слишком большой");
-        const auto a = GetNodes(TraversalOrder::LKR);
-        const auto b = other.GetNodes(TraversalOrder::LKR);
-        DynamicArray<const Node *> nodes(countNodes + other.countNodes);
-        int i = 0, j = 0, k = 0;
-        while (i < a.GetSize() && j < b.GetSize()) {
-            if (less_(a.At(i)->key, b.At(j)->key))
-                nodes[k++] = a.At(i++);
-            else if (less_(b.At(j)->key, a.At(i)->key))
-                nodes[k++] = b.At(j++);
-            else
-                throw OperationException("Ключ уже существует");
+        BinaryTree result(*this);
+        const auto nodes = other.GetNodes(TraversalOrder::KLR);
+        for (int i = 0; i < nodes.GetSize(); ++i) {
+            const auto *node = nodes.At(i);
+            result.Insert(node->key, node->value);
         }
-        while (i < a.GetSize())
-            nodes[k++] = a.At(i++);
-        while (j < b.GetSize())
-            nodes[k++] = b.At(j++);
-        BinaryTree result(less_);
-        result.countNodes = nodes.GetSize();
         return result;
     }
     UnqPtr<IEnumerator<T>> GetEnumerator() const override {
